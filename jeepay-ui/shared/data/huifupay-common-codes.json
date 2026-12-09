@@ -1,0 +1,168 @@
+{
+  "naturalPersonCertificates": [
+    {
+      "value": "00",
+      "label": "身份证"
+    },
+    {
+      "value": "01",
+      "label": "护照"
+    },
+    {
+      "value": "02",
+      "label": "军官证"
+    },
+    {
+      "value": "03",
+      "label": "士兵证"
+    },
+    {
+      "value": "04",
+      "label": "回乡证"
+    },
+    {
+      "value": "05",
+      "label": "户口本"
+    },
+    {
+      "value": "06",
+      "label": "外国护照"
+    },
+    {
+      "value": "07",
+      "label": "其他"
+    },
+    {
+      "value": "08",
+      "label": "暂住证"
+    },
+    {
+      "value": "09",
+      "label": "警官证"
+    },
+    {
+      "value": "10",
+      "label": "文职干部证"
+    },
+    {
+      "value": "11",
+      "label": "港澳台同胞通行证"
+    },
+    {
+      "value": "13",
+      "label": "外国人居留证"
+    },
+    {
+      "value": "14",
+      "label": "台胞证"
+    },
+    {
+      "value": "15",
+      "label": "港澳台居住证"
+    }
+  ],
+  "institutionLicenses": [
+    {
+      "value": "NATIONAL_LEGAL",
+      "label": "营业执照"
+    },
+    {
+      "value": "NATIONAL_LEGAL_MERGE",
+      "label": "营业执照(多证合一)"
+    },
+    {
+      "value": "INST_RGST_CTF",
+      "label": "事业单位法人证书"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0001",
+      "label": "社会团体法人登记证书"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0002",
+      "label": "民办非企业单位登记证书"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0003",
+      "label": "基金会法人登记证书"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0004",
+      "label": "宗教活动场所登记证"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0005",
+      "label": "其他证书/批文/证明"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0006",
+      "label": "执业许可证/执业证"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0007",
+      "label": "基层群众性自治组织特别法人统一社会信用代码证"
+    },
+    {
+      "value": "CERTIFICATE_TYPE_0008",
+      "label": "农村集体经济组织登记证"
+    },
+    {
+      "value": "OWNERS_COMMITTEE",
+      "label": "业主委员会备案证明"
+    }
+  ],
+  "wechatPaymentScenes": [
+    {
+      "value": "1",
+      "label": "线下反扫"
+    },
+    {
+      "value": "2",
+      "label": "线下公众号"
+    },
+    {
+      "value": "3",
+      "label": "线下小程序"
+    },
+    {
+      "value": "4",
+      "label": "线上公众号"
+    },
+    {
+      "value": "5",
+      "label": "线上小程序"
+    },
+    {
+      "value": "6",
+      "label": "教培行业"
+    },
+    {
+      "value": "7",
+      "label": "校园餐饮（需要调商户活动报名接口）"
+    },
+    {
+      "value": "8",
+      "label": "教育K12"
+    },
+    {
+      "value": "9",
+      "label": "非在线教培（需要调商户活动报名接口）"
+    },
+    {
+      "value": "10",
+      "label": "非盈利费率"
+    },
+    {
+      "value": "11",
+      "label": "保险费率"
+    },
+    {
+      "value": "12",
+      "label": "线上反扫"
+    },
+    {
+      "value": "13",
+      "label": "APP支付（仅当商户进件接口中scene_type=ONLINE/ALL时可填。）"
+    }
+  ]
+}

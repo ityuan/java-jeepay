@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "node",
+    "strict": true,
+    "jsx": "preserve",
+    "sourceMap": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "lib": ["esnext", "dom"],
+    "noImplicitAny": false, // 解决编译vuedv3 报错的问题， 不强制校验。 https://github.com/vueComponent/ant-design-vue/issues/4858
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["../shared/*"],
+      "@ctrl/tinycolor": ["node_modules/@ctrl/tinycolor"],
+      "vue": ["node_modules/vue"],
+      "vue-router": ["node_modules/vue-router"],
+      "ant-design-vue": ["node_modules/ant-design-vue"],
+      "ant-design-vue/*": ["node_modules/ant-design-vue/*"],
+      "nprogress": ["node_modules/nprogress"],
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["../shared/**/*.ts", "../shared/**/*.vue", "src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "src/main.ts"]
+}

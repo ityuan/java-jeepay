@@ -1,0 +1,184 @@
+你目前完成了数据库初始化。**本地完整启动还需要：配置数据库连接、启动 RocketMQ、启动 3 个 Java 服务和 2 个前端。**
+
+我检查了当前源码和 ServBay 环境，结果如下：
+
+| 项目 | 当前情况 |
+|---|---|
+| Java | 项目要求 JDK 17，ServBay 已安装并默认使用 |
+| Maven | 已安装，但当前 `JAVA_HOME` 路径无效，直接运行会报错 |
+| MySQL | ServBay MySQL 8.0 已运行 |
+| Redis | 已运行，端口 6379，未启用密码认证 |
+| RocketMQ | 项目默认使用，9876、10911 端口目前没有服务 |
+| 后端 | 9216、9217、9218 端口目前没有服务 |
+| 前端 | 运营端 8000，商户端 8001 |
+
+建议采用 **ServBay 管理 MySQL、Redis、Java，Docker 运行 RocketMQ，源码启动前后端**。不需要先配置 Nginx 或本地域名。
+
+**1. 修正当前终端的 Java 环境**
+
+我验证过，下面的路径可以正常运行 Maven：
+
+```bash
+export JAVA_HOME=/Applications/ServBay/package/openjdk/17/current
+export PATH="$JAVA_HOME/bin:$PATH"
+
+java -version
+mvn -v
+```
+
+后续启动 Java 服务的终端也使用这组环境变量。IDE 中则选择 ServBay 的 JDK 17。
+
+**2. 修改后端公共配置**
+
+编辑 [公共配置 application.yml](/Users/yearn/Documents/code/java-jeepay/jeepay/conf/devCommons/config/application.yml)。
+
+三个后端模块的 Maven 配置都会把这个文件加入资源目录，因此开发环境主要改这一份即可。
+
+需要调整：
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/jeepaydb?zeroDateTimeBehavior=convertToNull&useUnicode=true&characterEncoding=utf-8&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 你的本地数据库密码
+
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      timeout: 1000
+      password:
+
+isys:
+  oss:
+    file-root-path: /Users/yearn/Documents/code/java-jeepay/local-data/upload
+```
+
+这是需要修改的字段示意，**保留原文件其他配置，不要整份替换**。
+
+- 数据库密码现在写的是 `123`，需要改成你连接 ServBay MySQL 时实际使用的密码。
+- 上传目录现在是 Linux 路径 `/home/jeepay/upload`，改为上面的本地目录。
+- Redis 配置与当前 ServBay 状态一致。
+- 保留 `isys.mq.vender: rocketMQ` 和 `rocketmq.name-server: 127.0.0.1:9876`。
+
+创建上传目录：
+
+```bash
+mkdir -p /Users/yearn/Documents/code/java-jeepay/local-data/upload/{public,private}
+```
+
+你已经执行了 `init.sql`，**不要再把 `patch.sql` 整份执行一遍**。它是历史版本的增量升级脚本，当前 `init.sql` 已包含其中多项字段和初始化数据，重复执行会冲突。
+
+**3. 启动 RocketMQ**
+
+当前 Docker 服务可用，可以复用项目里的 Compose 配置，只启动 MQ。
+
+这里有一个关键点：仓库中的 Broker 配置使用 `brokerIP1=rocketmq-broker`，适合 Java 服务也在 Docker 中运行。现在 Java 在 Mac 上运行，需要让 Broker 向客户端返回 `127.0.0.1`。
+
+下面生成单独的本地配置，不修改原文件：
+
+```bash
+cd /Users/yearn/Documents/code/java-jeepay/jeepay
+
+sed 's/^brokerIP1=.*/brokerIP1=127.0.0.1/' \
+  docker/rocketmq/broker/conf/broker.conf \
+  > /tmp/jeepay-broker-local.conf
+
+cat > /tmp/jeepay-local-mq.yml <<'YAML'
+services:
+  rocketmq-broker:
+    volumes:
+      - /tmp/jeepay-broker-local.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
+YAML
+
+docker compose \
+  -f docker-compose.yml \
+  -f /tmp/jeepay-local-mq.yml \
+  up -d rocketmq-namesrv rocketmq-broker
+```
+
+查看状态，等待两个服务健康后再启动后端：
+
+```bash
+docker compose \
+  -f docker-compose.yml \
+  -f /tmp/jeepay-local-mq.yml \
+  ps
+```
+
+首次启动需要下载镜像。这里仅启动 MQ，继续使用 ServBay 的数据库和 Redis。
+
+**4. 编译并启动后端**
+
+在后端根目录编译：
+
+```bash
+cd /Users/yearn/Documents/code/java-jeepay/jeepay
+
+mvn clean package -DskipTests
+```
+
+成功后，分别在三个终端运行以下命令，工作目录都设为上面的 `jeepay`：
+
+```bash
+# 运营平台 API
+java -jar jeepay-manager/target/jeepay-manager.jar \
+  --spring.application.name=jeepay-manager
+```
+
+```bash
+# 商户平台 API
+java -jar jeepay-merchant/target/jeepay-merchant.jar \
+  --spring.application.name=jeepay-merchant
+```
+
+```bash
+# 支付网关
+java -jar jeepay-payment/target/jeepay-payment.jar \
+  --spring.application.name=jeepay-payment
+```
+
+显式指定应用名称，是因为公共配置里也定义了 `spring.application.name: jeepay`，而 RocketMQ 消费组会使用应用名称。
+
+也可以在 IDE 中导入 `jeepay/pom.xml`，分别运行：
+
+| 服务 | 启动类 | 端口 |
+|---|---|---|
+| 运营 API | `JeepayMgrApplication` | 9217 |
+| 商户 API | `JeepayMchApplication` | 9218 |
+| 支付网关 | `JeepayPayApplication` | 9216 |
+
+公共配置修改后，Jar 启动方式需要重新打包。
+
+**5. 启动前端并登录**
+
+运营端和商户端的开发环境接口地址已经分别配置为 `http://localhost:9217`、`http://localhost:9218`。
+
+两个终端分别执行：
+
+```bash
+cd /Users/yearn/Documents/code/java-jeepay/jeepay-ui/jeepay-ui-manager
+npm ci
+npm run dev
+```
+
+```bash
+cd /Users/yearn/Documents/code/java-jeepay/jeepay-ui/jeepay-ui-merchant
+npm ci
+npm run dev
+```
+
+启动后访问：
+
+| 页面 | 地址 | 登录方式 |
+|---|---|---|
+| 运营平台 | http://localhost:8000 | `jeepay` / `jeepay123` |
+| 商户平台 | http://localhost:8001 | 先在运营平台创建商户及登录用户，默认密码 `jeepay666` |
+
+登录运营平台后，把系统应用配置中的“运营平台网址”和“商户平台网址”分别改为 `http://localhost:8000`、`http://localhost:8001`；支付网关地址保留 `http://127.0.0.1:9216`。
+
+独立收银台前端可以后续再启动。它的 `.env.development` 目前指向 `192.168.0.199:9216`，本地使用时需要改为 `http://localhost:9216`。
+
+以上是基于当前源码和环境检查得到的启动步骤；我尚未修改配置、执行构建或启动服务。启动后台后即可进行商户管理，实际支付还需要配置支付渠道参数及可被渠道访问的回调地址。
+
