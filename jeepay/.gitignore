@@ -60,3 +60,5 @@ docker/rocketmq/namesrv/
 
 # [Docker Compose 环境变量（含本地路径，不应提交）]
 .env
+# Local backend launcher state and logs
+.dev/

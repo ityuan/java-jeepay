@@ -4,8 +4,8 @@
       <div class="table-page-search-wrapper">
         <a-form layout="inline" class="table-head-ground">
           <div class="table-layer">
-            <jeepay-text-up v-model:value="vdata.searchData.mchNo" placeholder="商户号" />
-            <jeepay-text-up v-model:value="vdata.searchData.appId" placeholder="应用AppId" />
+            <IdentitySelect kind="merchant" v-model:value="vdata.searchData.mchNo" class="table-head-layout" placeholder="商户号" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" :mch-no="vdata.searchData.mchNo" class="table-head-layout" placeholder="应用AppId" />
             <jeepay-text-up v-model:value="vdata.searchData.appName" placeholder="应用名称" />
             <a-select
               v-model:value="vdata.searchData.state"
@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_MCH_APP, req } from '@/api/manage'
 import MchAppAddOrEdit from './AddOrEdit.vue'
 import MchPayIfConfigList from './MchPayIfConfigList.vue'

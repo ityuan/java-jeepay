@@ -6,9 +6,9 @@
         <div style="display: flex; flex-direction: row">
           <!-- <p style="margin-top:9px;margin-right:10px;"></p> -->
           <a-form-item label="" class="table-head-layout">
-            <a-select v-model:value="vdata.appId" @change="changeAppId" style="width: 300px">
+            <a-select v-model:value="vdata.appId" @change="changeAppId" style="width: 300px" show-search option-filter-prop="label">
               <a-select-option key="">应用APPID</a-select-option>
-              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId">
+              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId" :label="`${item.appName} ${item.appId}`">
                 {{ item.appName }} [{{ item.appId }}]
               </a-select-option>
             </a-select>

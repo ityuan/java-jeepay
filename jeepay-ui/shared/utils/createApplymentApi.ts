@@ -3,7 +3,9 @@ export function createApplymentApi(request: any, base: string) {
   const call = (url: string, method = 'GET', data?: any) => request.request({ url: base + url, method, ...(method === 'GET' ? { params: data } : { data }) }, true, true, false)
   return {
     list: (params: any) => call('', 'GET', params),
-    schema: () => call('/schema'),
+    schema: (ifCode = 'huifupay', id?: number) => call('/schema', 'GET', { ifCode, id }),
+    definitions: () => call('/definitions'),
+    channels: (appId: string) => call('/availableChannels', 'GET', { appId }),
     apps: (search: string) => call('/availableApps', 'GET', { search }),
     messages: (id: number) => call(`/${id}/channelMessages`),
     realNames: (id: number) => call(`/${id}/realNames/load`, 'POST'),
@@ -14,6 +16,8 @@ export function createApplymentApi(request: any, base: string) {
     create: (data: any) => call('', 'POST', data),
     update: (id: number, data: any) => call(`/${id}`, 'PUT', data),
     action: (id: number, action: string, data: any) => call(`/${id}/${action}`, 'POST', data),
+    reusePreview: (id: number, appId: string) => call(`/${id}/reusePreview`, 'GET', { appId }),
+    reuse: (id: number, data: any) => call(`/${id}/reuse`, 'POST', data),
     preview: (id: number) => call(`/${id}/configPreview`),
     upload: (id: number, type: string, file: File) => {
       const data = new FormData(); data.append('fileType', type); data.append('file', file)

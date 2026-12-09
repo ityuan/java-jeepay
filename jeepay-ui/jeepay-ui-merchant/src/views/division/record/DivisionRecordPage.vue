@@ -22,7 +22,7 @@
               placeholder="分账账号组ID"
               v-model:value="vdata.searchData.receiverGroupId"
             />
-            <jeepay-text-up placeholder="应用AppId" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" class="table-head-layout" placeholder="应用AppId" />
             <jeepay-text-up placeholder="支付订单号" v-model:value="vdata.searchData.payOrderId" />
             <jeepay-text-up placeholder="分账接收账号" v-model:value="vdata.searchData.accNo" />
 
@@ -98,6 +98,7 @@
   </page-header-wrapper>
 </template>
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_PAY_ORDER_DIVISION_RECORD_LIST, req, resendDivision } from '@/api/manage'
 import Detail from './Detail.vue'
 import { reactive, ref, getCurrentInstance } from 'vue'

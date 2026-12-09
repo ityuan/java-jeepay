@@ -1,0 +1,3390 @@
+{
+  "ENT": [
+    {
+      "name": "reg_name",
+      "label": "商户名称",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "text"
+    },
+    {
+      "name": "short_name",
+      "label": "商户简称",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "text"
+    },
+    {
+      "name": "receipt_name",
+      "label": "小票名称",
+      "required": true,
+      "condition": false,
+      "maxLength": 50,
+      "kind": "text"
+    },
+    {
+      "name": "mer_en_name",
+      "label": "商户英文名称",
+      "required": false,
+      "condition": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "ent_type",
+      "label": "公司类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "1"
+        },
+        {
+          "value": "2"
+        },
+        {
+          "value": "3"
+        },
+        {
+          "value": "4"
+        },
+        {
+          "value": "5"
+        },
+        {
+          "value": "6"
+        },
+        {
+          "value": "7"
+        },
+        {
+          "value": "9"
+        }
+      ]
+    },
+    {
+      "name": "mcc",
+      "label": "所属行业",
+      "required": false,
+      "condition": true,
+      "maxLength": 7,
+      "kind": "text"
+    },
+    {
+      "name": "busi_type",
+      "label": "经营类型",
+      "required": false,
+      "condition": true,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "1"
+        },
+        {
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "name": "scene_type",
+      "label": "场景类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text",
+      "options": [
+        {
+          "value": "ONLINE"
+        },
+        {
+          "value": "OFFLINE"
+        },
+        {
+          "value": "ALL"
+        }
+      ]
+    },
+    {
+      "name": "license_pic",
+      "label": "证照图片",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "license_code",
+      "label": "证照编号",
+      "required": true,
+      "condition": false,
+      "maxLength": 18,
+      "kind": "text"
+    },
+    {
+      "name": "license_type",
+      "label": "证照类型",
+      "required": false,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text",
+      "options": [
+        {
+          "value": "NATIONAL_LEGAL"
+        },
+        {
+          "value": "NATIONAL_LEGAL_MERGE"
+        },
+        {
+          "value": "INST_RGST_CTF"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0001"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0002"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0003"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0004"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0005"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0006"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0007"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_0008"
+        },
+        {
+          "value": "OWNERS_COMMITTEE"
+        }
+      ]
+    },
+    {
+      "name": "license_validity_type",
+      "label": "证照有效期类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "0"
+        },
+        {
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "license_begin_date",
+      "label": "证照有效期开始日期",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "license_end_date",
+      "label": "证照有效期截止日期",
+      "required": false,
+      "condition": true,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "found_date",
+      "label": "成立时间",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "reg_capital",
+      "label": "注册资本",
+      "required": false,
+      "condition": true,
+      "maxLength": 16,
+      "kind": "text"
+    },
+    {
+      "name": "business_scope",
+      "label": "经营范围",
+      "required": false,
+      "condition": false,
+      "maxLength": 1000,
+      "kind": "text"
+    },
+    {
+      "name": "reg_prov_id",
+      "label": "注册省",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "reg_area_id",
+      "label": "注册市",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "reg_district_id",
+      "label": "注册区",
+      "required": true,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "reg_detail",
+      "label": "注册详细地址",
+      "required": true,
+      "condition": false,
+      "maxLength": 255,
+      "kind": "text"
+    },
+    {
+      "name": "prov_id",
+      "label": "经营省",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "area_id",
+      "label": "经营市",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "district_id",
+      "label": "经营区",
+      "required": true,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "detail_addr",
+      "label": "经营详细地址",
+      "required": false,
+      "condition": true,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "legal_name",
+      "label": "法人姓名",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_type",
+      "label": "法人证件类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 2,
+      "kind": "text",
+      "options": [
+        {
+          "value": "00"
+        },
+        {
+          "value": "01"
+        },
+        {
+          "value": "02"
+        },
+        {
+          "value": "03"
+        },
+        {
+          "value": "04"
+        },
+        {
+          "value": "05"
+        },
+        {
+          "value": "06"
+        },
+        {
+          "value": "07"
+        },
+        {
+          "value": "08"
+        },
+        {
+          "value": "09"
+        },
+        {
+          "value": "10"
+        },
+        {
+          "value": "11"
+        },
+        {
+          "value": "13"
+        },
+        {
+          "value": "14"
+        },
+        {
+          "value": "15"
+        }
+      ]
+    },
+    {
+      "name": "legal_cert_no",
+      "label": "法人证件号码",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_validity_type",
+      "label": "法人证件有效期类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "0"
+        },
+        {
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "legal_cert_begin_date",
+      "label": "法人证件有效期开始日期",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_end_date",
+      "label": "法人证件有效期截止日期",
+      "required": false,
+      "condition": true,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "legal_mobile_no",
+      "label": "法人手机号",
+      "required": false,
+      "condition": false,
+      "maxLength": 11,
+      "kind": "text"
+    },
+    {
+      "name": "legal_addr",
+      "label": "法人证件地址",
+      "required": true,
+      "condition": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_back_pic",
+      "label": "法人身份证国徽面",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "legal_cert_front_pic",
+      "label": "法人身份证人像面",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "beneficiary_info",
+      "label": "受益人列表",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "受益人列表",
+        "type": "array",
+        "fields": [
+          {
+            "name": "bo_name",
+            "label": "受益人名称",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 40
+          },
+          {
+            "name": "bo_type",
+            "label": "受益人证件类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "00"
+              },
+              {
+                "value": "01"
+              },
+              {
+                "value": "02"
+              },
+              {
+                "value": "03"
+              },
+              {
+                "value": "04"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "06"
+              },
+              {
+                "value": "07"
+              },
+              {
+                "value": "08"
+              },
+              {
+                "value": "09"
+              },
+              {
+                "value": "10"
+              },
+              {
+                "value": "11"
+              },
+              {
+                "value": "12"
+              }
+            ]
+          },
+          {
+            "name": "bo_no",
+            "label": "受益人证件号",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 50
+          },
+          {
+            "name": "bo_date_start",
+            "label": "受益人证件有效期开始时间",
+            "kind": "date",
+            "required": true,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "bo_dead_line",
+            "label": "受益人证件有效期结束时间",
+            "kind": "date",
+            "required": true,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "bo_address",
+            "label": "受益人证件地址",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 500
+          },
+          {
+            "name": "bo_mobile_no",
+            "label": "受益人手机号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 11
+          },
+          {
+            "name": "final_beneficiary_mode",
+            "label": "最终受益方式",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 3,
+            "options": [
+              {
+                "value": "A01"
+              },
+              {
+                "value": "A02"
+              },
+              {
+                "value": "A03"
+              },
+              {
+                "value": "A04"
+              },
+              {
+                "value": "A05"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact_name",
+      "label": "管理员姓名",
+      "required": false,
+      "condition": false,
+      "maxLength": 128,
+      "kind": "text"
+    },
+    {
+      "name": "contact_mobile_no",
+      "label": "管理员手机号",
+      "required": true,
+      "condition": false,
+      "maxLength": 11,
+      "kind": "text"
+    },
+    {
+      "name": "contact_email",
+      "label": "管理员电子邮箱",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "sms_send_flag",
+      "label": "商户通知标识",
+      "required": false,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text"
+    },
+    {
+      "name": "login_name",
+      "label": "管理员账号",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "service_phone",
+      "label": "客服电话",
+      "required": false,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "reg_acct_pic",
+      "label": "开户许可证",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "card_info",
+      "label": "银行卡信息配置",
+      "required": true,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "银行卡信息配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "card_type",
+            "label": "银行账户类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1
+          },
+          {
+            "name": "card_name",
+            "label": "账户名称",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 128
+          },
+          {
+            "name": "card_no",
+            "label": "银行账号",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "prov_id",
+            "label": "银行所在省",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "area_id",
+            "label": "银行所在市",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "branch_code",
+            "label": "支行联行号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 12
+          },
+          {
+            "name": "branch_name",
+            "label": "支行名称",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 64
+          },
+          {
+            "name": "cert_type",
+            "label": "证件类型",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "00"
+              },
+              {
+                "value": "01"
+              },
+              {
+                "value": "02"
+              },
+              {
+                "value": "03"
+              },
+              {
+                "value": "04"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "06"
+              },
+              {
+                "value": "07"
+              },
+              {
+                "value": "08"
+              },
+              {
+                "value": "09"
+              },
+              {
+                "value": "10"
+              },
+              {
+                "value": "11"
+              },
+              {
+                "value": "13"
+              },
+              {
+                "value": "14"
+              },
+              {
+                "value": "15"
+              }
+            ]
+          },
+          {
+            "name": "cert_no",
+            "label": "证件号码",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 32
+          },
+          {
+            "name": "cert_validity_type",
+            "label": "持卡人证件有效期类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "cert_begin_date",
+            "label": "持卡人证件有效期开始日期",
+            "kind": "date",
+            "required": false,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "cert_end_date",
+            "label": "证件有效期截止日期",
+            "kind": "date",
+            "required": false,
+            "condition": true,
+            "maxLength": 8
+          },
+          {
+            "name": "mp",
+            "label": "银行预留手机号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 11
+          },
+          {
+            "name": "is_settle_default",
+            "label": "默认结算卡标志",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "settle_config",
+      "label": "结算业务配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "结算业务配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "settle_cycle",
+            "label": "结算周期",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "D1"
+              },
+              {
+                "value": "T1"
+              },
+              {
+                "value": "TS"
+              }
+            ]
+          },
+          {
+            "name": "min_amt",
+            "label": "起结金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 14
+          },
+          {
+            "name": "remained_amt",
+            "label": "留存金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 14
+          },
+          {
+            "name": "settle_abstract",
+            "label": "结算摘要",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 128
+          },
+          {
+            "name": "out_settle_flag",
+            "label": "手续费外扣标记",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "out_settle_huifuid",
+            "label": "结算手续费承担方 ID",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 18
+          },
+          {
+            "name": "out_settle_acct_type",
+            "label": "结算手续费外扣账户类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "09"
+              }
+            ]
+          },
+          {
+            "name": "fixed_ratio",
+            "label": "节假日结算手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "settle_pattern",
+            "label": "结算方式",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "P0"
+              },
+              {
+                "value": "P1"
+              },
+              {
+                "value": "P2"
+              },
+              {
+                "value": "E1"
+              }
+            ]
+          },
+          {
+            "name": "settle_batch_no",
+            "label": "结算批次号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 16
+          },
+          {
+            "name": "is_priority_receipt",
+            "label": "是否优先到账",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          },
+          {
+            "name": "settle_time",
+            "label": "自定义结算时间（HHmmss）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "constant_amt",
+            "label": "节假日结算固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 15
+          },
+          {
+            "name": "workday_fixed_ratio",
+            "label": "工作日结算手续费率",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "workday_constant_amt",
+            "label": "工作日结算手续费固定金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 15
+          }
+        ]
+      }
+    },
+    {
+      "name": "settle_card_front_pic",
+      "label": "银行卡卡号面",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "settle_cert_back_pic",
+      "label": "持卡人身份证国徽面",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "settle_cert_front_pic",
+      "label": "持卡人身份证人像面",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "auth_entrust_pic",
+      "label": "授权委托书",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "cash_config",
+      "label": "取现业务配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "取现业务配置",
+        "type": "array",
+        "fields": [
+          {
+            "name": "cash_type",
+            "label": "取现到账类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "D0"
+              },
+              {
+                "value": "T1"
+              },
+              {
+                "value": "D1"
+              },
+              {
+                "value": "DM"
+              }
+            ]
+          },
+          {
+            "name": "fix_amt",
+            "label": "取现固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "fee_rate",
+            "label": "取现手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "out_fee_flag",
+            "label": "是否取现手续费外扣",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "out_fee_huifu_id",
+            "label": "取现手续费承担方 ID",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 18
+          },
+          {
+            "name": "out_fee_acct_type",
+            "label": "手续费外扣的账户类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              },
+              {
+                "value": "05"
+              }
+            ]
+          },
+          {
+            "name": "weekday_fix_amt",
+            "label": "工作日取现固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "weekday_fee_rate",
+            "label": "工作日取现手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "is_priority_receipt",
+            "label": "是否优先到账",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "mer_url",
+      "label": "商户主页URL",
+      "required": false,
+      "condition": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "mer_icp",
+      "label": "商户ICP备案编号",
+      "required": false,
+      "condition": true,
+      "maxLength": 50,
+      "kind": "text"
+    },
+    {
+      "name": "store_header_pic",
+      "label": "店铺门头照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "store_indoor_pic",
+      "label": "店铺内景/工作区域照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "store_cashier_desk_pic",
+      "label": "店铺收银台/公司前台照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "remarks",
+      "label": "备注",
+      "required": false,
+      "condition": false,
+      "maxLength": 300,
+      "kind": "text"
+    },
+    {
+      "name": "elec_acct_config",
+      "label": "斗拱e账户功能配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "斗拱e账户功能配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "switch_state",
+            "label": "电子账户开关",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "acct_type",
+            "label": "账户类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              }
+            ]
+          },
+          {
+            "name": "cash_fee_party",
+            "label": "电子账户取现手续费承担方",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "scene",
+            "label": "场景类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 3
+          },
+          {
+            "name": "role_type",
+            "label": "角色类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "elec_acct_sign_seq_id",
+            "label": "中信签约短信流水号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 64
+          },
+          {
+            "name": "sign_success_flag",
+            "label": "签约成功标志",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              }
+            ]
+          },
+          {
+            "name": "elec_card_list",
+            "label": "银行卡信息",
+            "kind": "json",
+            "required": false,
+            "condition": false,
+            "maxLength": 4096,
+            "jsonType": "array",
+            "definition": {
+              "label": "银行卡信息",
+              "type": "array",
+              "fields": [
+                {
+                  "name": "prov_id",
+                  "label": "银行所在省",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 6
+                },
+                {
+                  "name": "area_id",
+                  "label": "银行所在市",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 6
+                },
+                {
+                  "name": "branch_code",
+                  "label": "支行联行号",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 12
+                },
+                {
+                  "name": "branch_name",
+                  "label": "支行名称",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 64
+                },
+                {
+                  "name": "card_name",
+                  "label": "账户名称",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 128
+                },
+                {
+                  "name": "card_no",
+                  "label": "银行账号",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 32
+                },
+                {
+                  "name": "card_type",
+                  "label": "银行账户类型",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 1,
+                  "options": [
+                    {
+                      "value": "0"
+                    },
+                    {
+                      "value": "1"
+                    }
+                  ]
+                },
+                {
+                  "name": "default_cash_flag",
+                  "label": "默认卡标识",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 1,
+                  "options": [
+                    {
+                      "value": "0"
+                    },
+                    {
+                      "value": "1"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "share_holder_info_list",
+      "label": "股东信息",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "股东信息",
+        "type": "array",
+        "fields": [
+          {
+            "name": "name",
+            "label": "股东姓名",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "cert_type",
+            "label": "证件类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "00"
+              },
+              {
+                "value": "01"
+              },
+              {
+                "value": "02"
+              },
+              {
+                "value": "03"
+              },
+              {
+                "value": "04"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "06"
+              },
+              {
+                "value": "07"
+              },
+              {
+                "value": "08"
+              },
+              {
+                "value": "09"
+              },
+              {
+                "value": "10"
+              },
+              {
+                "value": "11"
+              },
+              {
+                "value": "12"
+              }
+            ]
+          },
+          {
+            "name": "cert_no",
+            "label": "证件号码",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "cert_validity_type",
+            "label": "股东证件有效期类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "cert_begin_date",
+            "label": "股东证件有效期起始日",
+            "kind": "date",
+            "required": true,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "cert_end_date",
+            "label": "证件有效期截止日期",
+            "kind": "date",
+            "required": false,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "mobile_no",
+            "label": "股东手机号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 11
+          }
+        ]
+      }
+    },
+    {
+      "name": "extended_material_list",
+      "label": "扩展资料包",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "扩展资料包",
+        "type": "array",
+        "fields": [
+          {
+            "name": "file_id",
+            "label": "材料图片",
+            "kind": "material",
+            "required": true,
+            "condition": false,
+            "maxLength": 64
+          },
+          {
+            "name": "file_type",
+            "label": "文件类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 64
+          }
+        ]
+      }
+    },
+    {
+      "name": "activated_products",
+      "label": "产品大类",
+      "required": false,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "material_card_info",
+      "label": "对公卡信息",
+      "required": false,
+      "condition": true,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "对公卡信息",
+        "type": "object",
+        "fields": [
+          {
+            "name": "card_name",
+            "label": "账户名称",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 128
+          },
+          {
+            "name": "card_no",
+            "label": "银行账号",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "prov_id",
+            "label": "银行所在省",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "area_id",
+            "label": "银行所在市",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "branch_code",
+            "label": "支行联行号",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 8
+          }
+        ]
+      }
+    }
+  ],
+  "INDV": [
+    {
+      "name": "reg_name",
+      "label": "商户名",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "short_name",
+      "label": "商户简称",
+      "required": false,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "mcc",
+      "label": "所属行业",
+      "required": true,
+      "condition": false,
+      "maxLength": 7,
+      "kind": "text"
+    },
+    {
+      "name": "scene_type",
+      "label": "场景类型",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text",
+      "options": [
+        {
+          "value": "ONLINE"
+        },
+        {
+          "value": "OFFLINE"
+        },
+        {
+          "value": "ALL"
+        }
+      ]
+    },
+    {
+      "name": "prov_id",
+      "label": "经营省",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "area_id",
+      "label": "经营市",
+      "required": false,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "district_id",
+      "label": "经营区",
+      "required": true,
+      "condition": false,
+      "maxLength": 6,
+      "kind": "text"
+    },
+    {
+      "name": "detail_addr",
+      "label": "经营详细地址",
+      "required": false,
+      "condition": true,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_no",
+      "label": "负责人证件号码",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_begin_date",
+      "label": "负责人证件有效期开始日期",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_validity_type",
+      "label": "负责人证件有效期类型",
+      "required": false,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "0"
+        },
+        {
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "legal_cert_end_date",
+      "label": "负责人证件有效期截止日期",
+      "required": true,
+      "condition": false,
+      "maxLength": 8,
+      "kind": "text"
+    },
+    {
+      "name": "legal_addr",
+      "label": "负责人身份证地址",
+      "required": true,
+      "condition": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "legal_cert_back_pic",
+      "label": "负责人身份证国徽面",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "legal_cert_front_pic",
+      "label": "负责人身份证人像面",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "occupation",
+      "label": "负责人职业",
+      "required": false,
+      "condition": false,
+      "maxLength": 2,
+      "kind": "text"
+    },
+    {
+      "name": "contact_mobile_no",
+      "label": "负责人手机号",
+      "required": true,
+      "condition": false,
+      "maxLength": 11,
+      "kind": "text"
+    },
+    {
+      "name": "contact_email",
+      "label": "负责人电子邮箱",
+      "required": true,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "card_info",
+      "label": "结算卡信息配置",
+      "required": true,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "结算卡信息配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "card_name",
+            "label": "账户名称",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 128
+          },
+          {
+            "name": "card_no",
+            "label": "银行账号",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "prov_id",
+            "label": "银行所在省",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "area_id",
+            "label": "银行所在市",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "cert_type",
+            "label": "证件类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "00"
+              },
+              {
+                "value": "01"
+              },
+              {
+                "value": "02"
+              },
+              {
+                "value": "03"
+              },
+              {
+                "value": "04"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "06"
+              },
+              {
+                "value": "07"
+              },
+              {
+                "value": "08"
+              },
+              {
+                "value": "09"
+              },
+              {
+                "value": "10"
+              },
+              {
+                "value": "11"
+              },
+              {
+                "value": "13"
+              },
+              {
+                "value": "14"
+              },
+              {
+                "value": "15"
+              }
+            ]
+          },
+          {
+            "name": "cert_no",
+            "label": "证件号码",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "cert_validity_type",
+            "label": "持卡人证件有效期类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "cert_begin_date",
+            "label": "持卡人证件有效期开始",
+            "kind": "date",
+            "required": true,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "cert_end_date",
+            "label": "证件有效期截止日期",
+            "kind": "date",
+            "required": false,
+            "condition": true,
+            "maxLength": 8
+          },
+          {
+            "name": "mp",
+            "label": "银行预留手机号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 11
+          },
+          {
+            "name": "is_settle_default",
+            "label": "默认结算卡标志",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "settle_card_front_pic",
+      "label": "银行卡卡号面",
+      "required": true,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "settle_config",
+      "label": "结算规则配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "结算规则配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "settle_cycle",
+            "label": "结算周期",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "D1"
+              },
+              {
+                "value": "T1"
+              },
+              {
+                "value": "TS"
+              }
+            ]
+          },
+          {
+            "name": "min_amt",
+            "label": "起结金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 14
+          },
+          {
+            "name": "remained_amt",
+            "label": "留存金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 14
+          },
+          {
+            "name": "settle_abstract",
+            "label": "结算摘要",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 128
+          },
+          {
+            "name": "out_settle_flag",
+            "label": "手续费外扣标记",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "out_settle_huifuid",
+            "label": "结算手续费承担方 ID",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 18
+          },
+          {
+            "name": "out_settle_acct_type",
+            "label": "结算手续费外扣账户类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              },
+              {
+                "value": "05"
+              },
+              {
+                "value": "09"
+              }
+            ]
+          },
+          {
+            "name": "fixed_ratio",
+            "label": "节假日结算手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "settle_pattern",
+            "label": "结算方式",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 4096,
+            "options": [
+              {
+                "value": "P0"
+              },
+              {
+                "value": "P1"
+              },
+              {
+                "value": "P2"
+              },
+              {
+                "value": "E1"
+              }
+            ]
+          },
+          {
+            "name": "settle_batch_no",
+            "label": "结算批次号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 16
+          },
+          {
+            "name": "is_priority_receipt",
+            "label": "是否优先到账",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          },
+          {
+            "name": "settle_time",
+            "label": "自定义结算时间（HHmmss）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "constant_amt",
+            "label": "节假日结算固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 15
+          },
+          {
+            "name": "workday_fixed_ratio",
+            "label": "工作日结算手续费率",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "workday_constant_amt",
+            "label": "工作日结算手续费固定金额",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 15
+          }
+        ]
+      }
+    },
+    {
+      "name": "cash_config",
+      "label": "取现信息配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "取现信息配置",
+        "type": "array",
+        "fields": [
+          {
+            "name": "cash_type",
+            "label": "取现到账类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "D0"
+              },
+              {
+                "value": "T1"
+              },
+              {
+                "value": "D1"
+              },
+              {
+                "value": "DM"
+              }
+            ]
+          },
+          {
+            "name": "fix_amt",
+            "label": "取现固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "fee_rate",
+            "label": "取现手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "out_fee_flag",
+            "label": "是否交易手续费外扣",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "out_fee_huifu_id",
+            "label": "取现手续费承担方 ID",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 18
+          },
+          {
+            "name": "out_fee_acct_type",
+            "label": "交易手续费外扣的账户类型",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              },
+              {
+                "value": "05"
+              }
+            ]
+          },
+          {
+            "name": "weekday_fix_amt",
+            "label": "工作日取现固定手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "weekday_fee_rate",
+            "label": "工作日取现手续费率（%）",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 6
+          },
+          {
+            "name": "is_priority_receipt",
+            "label": "是否优先到账",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sms_send_flag",
+      "label": "商户通知标识",
+      "required": false,
+      "condition": false,
+      "maxLength": 1,
+      "kind": "text"
+    },
+    {
+      "name": "login_name",
+      "label": "管理员账号",
+      "required": false,
+      "condition": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "mer_url",
+      "label": "商户主页URL",
+      "required": false,
+      "condition": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "mer_icp",
+      "label": "商户ICP备案编号",
+      "required": false,
+      "condition": true,
+      "maxLength": 50,
+      "kind": "text"
+    },
+    {
+      "name": "store_header_pic",
+      "label": "店铺门头照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "store_indoor_pic",
+      "label": "店铺内景/工作区域照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "store_cashier_desk_pic",
+      "label": "店铺收银台/公司前台照",
+      "required": false,
+      "condition": true,
+      "maxLength": 64,
+      "kind": "material"
+    },
+    {
+      "name": "remarks",
+      "label": "备注",
+      "required": false,
+      "condition": false,
+      "maxLength": 300,
+      "kind": "text"
+    },
+    {
+      "name": "elec_acct_config",
+      "label": "斗拱e账户功能配置",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "text",
+      "definition": {
+        "label": "斗拱e账户功能配置",
+        "type": "object",
+        "fields": [
+          {
+            "name": "switch_state",
+            "label": "电子账户开关",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "acct_type",
+            "label": "账户类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "01"
+              }
+            ]
+          },
+          {
+            "name": "cash_fee_party",
+            "label": "电子账户提现手续费承担方",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "scene",
+            "label": "场景类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 3
+          },
+          {
+            "name": "role_type",
+            "label": "角色类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "elec_card_list",
+            "label": "银行卡信息",
+            "kind": "json",
+            "required": false,
+            "condition": false,
+            "maxLength": 4096,
+            "jsonType": "array",
+            "definition": {
+              "label": "银行卡信息",
+              "type": "array",
+              "fields": [
+                {
+                  "name": "prov_id",
+                  "label": "银行所在省",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 6
+                },
+                {
+                  "name": "area_id",
+                  "label": "银行所在市",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 6
+                },
+                {
+                  "name": "branch_code",
+                  "label": "支行联行号",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 12
+                },
+                {
+                  "name": "branch_name",
+                  "label": "支行名称",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 64
+                },
+                {
+                  "name": "card_name",
+                  "label": "账户名称",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 128
+                },
+                {
+                  "name": "card_no",
+                  "label": "银行账号",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 32
+                },
+                {
+                  "name": "card_type",
+                  "label": "卡类型",
+                  "kind": "text",
+                  "required": true,
+                  "condition": false,
+                  "maxLength": 1,
+                  "options": [
+                    {
+                      "value": "0"
+                    },
+                    {
+                      "value": "1"
+                    }
+                  ]
+                },
+                {
+                  "name": "default_cash_flag",
+                  "label": "默认卡标识",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 1,
+                  "options": [
+                    {
+                      "value": "0"
+                    },
+                    {
+                      "value": "1"
+                    }
+                  ]
+                },
+                {
+                  "name": "mp",
+                  "label": "银行预留手机号",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 11
+                },
+                {
+                  "name": "auth_version",
+                  "label": "用户授权协议版本号该字段在绑定个人账户时必填",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 64
+                },
+                {
+                  "name": "auth_no",
+                  "label": "用户授权协议号该字段在绑定个人账户时必填",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 64
+                }
+              ]
+            }
+          },
+          {
+            "name": "elec_acct_sign_seq_id",
+            "label": "中信签约短信流水号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 64
+          },
+          {
+            "name": "sign_success_flag",
+            "label": "签约成功标志",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "extended_material_list",
+      "label": "扩展资料包",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "扩展资料包",
+        "type": "array",
+        "fields": [
+          {
+            "name": "file_id",
+            "label": "材料图片",
+            "kind": "material",
+            "required": true,
+            "condition": false,
+            "maxLength": 64
+          },
+          {
+            "name": "file_type",
+            "label": "文件类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 64
+          }
+        ]
+      }
+    },
+    {
+      "name": "activated_products",
+      "label": "产品大类",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "text"
+    }
+  ],
+  "BUSINESS": [
+    {
+      "name": "short_name",
+      "label": "微信支付宝商户简称",
+      "required": false,
+      "condition": false,
+      "maxLength": 64,
+      "kind": "text"
+    },
+    {
+      "name": "sign_user_info",
+      "label": "签约人",
+      "required": false,
+      "condition": true,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "签约人jsonObject字符串",
+        "type": "object",
+        "fields": [
+          {
+            "name": "type",
+            "label": "签约人类型",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 7,
+            "options": [
+              {
+                "value": "LEGAL"
+              },
+              {
+                "value": "CONTACT"
+              },
+              {
+                "value": "OTHER"
+              }
+            ]
+          },
+          {
+            "name": "name",
+            "label": "签约人姓名",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 32
+          },
+          {
+            "name": "cert_no",
+            "label": "签约人身份证号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 32
+          },
+          {
+            "name": "mobile_no",
+            "label": "签约手机号",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 11
+          },
+          {
+            "name": "email",
+            "label": "邮箱",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 32
+          }
+        ]
+      }
+    },
+    {
+      "name": "ali_conf_list",
+      "label": "支付宝配置对象",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "支付宝配置对象",
+        "type": "array",
+        "fields": [
+          {
+            "name": "pay_scene",
+            "label": "支付场景",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              }
+            ]
+          },
+          {
+            "name": "pay_channel_id",
+            "label": "子渠道号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "fee_rate",
+            "label": "手续费（%）",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "fee_min_amt",
+            "label": "最低收取手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "is_check_real_name",
+            "label": "是否需要实名认证",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          },
+          {
+            "name": "al_real_name_info",
+            "label": "支付宝实名认证资料",
+            "kind": "json",
+            "required": false,
+            "condition": true,
+            "maxLength": 4096,
+            "jsonType": "object",
+            "definition": {
+              "label": "实名认证信息is_check_real_name=Y时需要填写",
+              "type": "object",
+              "fields": [
+                {
+                  "name": "finance_institution_flag",
+                  "label": "是否金融机构",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 5,
+                  "options": [
+                    {
+                      "value": "true"
+                    },
+                    {
+                      "value": "false"
+                    }
+                  ]
+                },
+                {
+                  "name": "finance_type",
+                  "label": "金融机构类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 128,
+                  "options": [
+                    {
+                      "value": "BANK_AGENT"
+                    },
+                    {
+                      "value": "PAYMENT_AGENT"
+                    },
+                    {
+                      "value": "INSURANCE"
+                    },
+                    {
+                      "value": "TRADE_AND_SETTLE"
+                    },
+                    {
+                      "value": "OTHER"
+                    }
+                  ]
+                },
+                {
+                  "name": "cert_type",
+                  "label": "主体证书类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 64,
+                  "options": [
+                    {
+                      "value": "CERTIFICATE_TYPE_2389"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2397"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2394"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2395"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2396"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2398"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2399"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2400"
+                    }
+                  ]
+                },
+                {
+                  "name": "micro_biz_type",
+                  "label": "小微经营类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 32,
+                  "options": [
+                    {
+                      "value": "MICRO_TYPE_STORE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_MOBILE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_ONLINE"
+                    }
+                  ]
+                },
+                {
+                  "name": "special_category_id",
+                  "label": "特殊行业id",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 20
+                },
+                {
+                  "name": "contact_person_info",
+                  "label": "联系人信息对象",
+                  "kind": "json",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 4096,
+                  "jsonType": "object",
+                  "definition": {
+                    "label": "联系人信息对象",
+                    "type": "object",
+                    "fields": [
+                      {
+                        "name": "name",
+                        "label": "联系人姓名",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 64
+                      },
+                      {
+                        "name": "mobile",
+                        "label": "联系人手机号",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 64
+                      },
+                      {
+                        "name": "id_card_number",
+                        "label": "联系人证件号码",
+                        "kind": "text",
+                        "required": true,
+                        "condition": false,
+                        "maxLength": 32
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "legal_person_info",
+                  "label": "法人身份信息",
+                  "kind": "json",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 4096,
+                  "jsonType": "object",
+                  "definition": {
+                    "label": "法人身份信息",
+                    "type": "object",
+                    "fields": [
+                      {
+                        "name": "legal_type",
+                        "label": "证件持有人类型",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 32,
+                        "options": [
+                          {
+                            "value": "LEGAL"
+                          },
+                          {
+                            "value": "SUPER"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "card_type",
+                        "label": "证件类型",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 32,
+                        "options": [
+                          {
+                            "value": "00"
+                          },
+                          {
+                            "value": "01"
+                          },
+                          {
+                            "value": "13"
+                          },
+                          {
+                            "value": "14"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "person_name",
+                        "label": "姓名",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 64
+                      },
+                      {
+                        "name": "card_no",
+                        "label": "银行账号",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 64
+                      },
+                      {
+                        "name": "effect_time",
+                        "label": "证件生效时间",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 32
+                      },
+                      {
+                        "name": "expire_time",
+                        "label": "证件过期时间",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 32
+                      },
+                      {
+                        "name": "card_front_img",
+                        "label": "证件正面照",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 128
+                      },
+                      {
+                        "name": "card_back_img",
+                        "label": "证件反面照",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 128
+                      },
+                      {
+                        "name": "auth_letter_img",
+                        "label": "授权函照片",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 128
+                      },
+                      {
+                        "name": "is_benefit_person",
+                        "label": "是否为受益人",
+                        "kind": "text",
+                        "required": false,
+                        "condition": false,
+                        "maxLength": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "mcc",
+            "label": "经营类目（MCC）",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 32
+          }
+        ]
+      }
+    },
+    {
+      "name": "wx_conf_list",
+      "label": "微信配置对象",
+      "required": false,
+      "condition": false,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "微信配置对象",
+        "type": "array",
+        "fields": [
+          {
+            "name": "pay_scene",
+            "label": "支付场景",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 2,
+            "options": [
+              {
+                "value": "2"
+              },
+              {
+                "value": "3"
+              },
+              {
+                "value": "4"
+              },
+              {
+                "value": "5"
+              }
+            ]
+          },
+          {
+            "name": "mcc",
+            "label": "经营类目（MCC）",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 7
+          },
+          {
+            "name": "fee_rule_id",
+            "label": "微信费率规则号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 3
+          },
+          {
+            "name": "pay_channel_id",
+            "label": "子渠道号",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 32
+          },
+          {
+            "name": "fee_rate",
+            "label": "手续费（%）",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "fee_min_amt",
+            "label": "最低收取手续费（元）",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 6
+          },
+          {
+            "name": "is_check_real_name",
+            "label": "是否需要实名认证",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          },
+          {
+            "name": "wx_real_name_info",
+            "label": "微信实名认证资料",
+            "kind": "json",
+            "required": false,
+            "condition": true,
+            "maxLength": 4096,
+            "jsonType": "object",
+            "definition": {
+              "label": "实名认证信息实名时需要填写 jsonObject字符串 若请求微信入驻成功",
+              "type": "object",
+              "fields": [
+                {
+                  "name": "finance_institution_flag",
+                  "label": "是否金融机构",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 5,
+                  "options": [
+                    {
+                      "value": "true"
+                    },
+                    {
+                      "value": "false"
+                    }
+                  ]
+                },
+                {
+                  "name": "finance_type",
+                  "label": "金融机构类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 128,
+                  "options": [
+                    {
+                      "value": "BANK_AGENT"
+                    },
+                    {
+                      "value": "PAYMENT_AGENT"
+                    },
+                    {
+                      "value": "INSURANCE"
+                    },
+                    {
+                      "value": "TRADE_AND_SETTLE"
+                    },
+                    {
+                      "value": "OTHER"
+                    }
+                  ]
+                },
+                {
+                  "name": "cert_type",
+                  "label": "主体证书类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 64,
+                  "options": [
+                    {
+                      "value": "CERTIFICATE_TYPE_2388"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2389"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2394"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2395"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2396"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2399"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2400"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2520"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2521"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2522"
+                    }
+                  ]
+                },
+                {
+                  "name": "micro_biz_type",
+                  "label": "小微经营类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 32,
+                  "options": [
+                    {
+                      "value": "MICRO_TYPE_STORE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_MOBILE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_ONLINE"
+                    }
+                  ]
+                },
+                {
+                  "name": "special_category_id",
+                  "label": "特殊行业id",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 3
+                },
+                {
+                  "name": "contact_type",
+                  "label": "实名联系人类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": false,
+                  "maxLength": 10,
+                  "options": [
+                    {
+                      "value": "LEGAL"
+                    },
+                    {
+                      "value": "SUPER"
+                    }
+                  ]
+                },
+                {
+                  "name": "name",
+                  "label": "联系人姓名联系人类型contact_type=SUPER时必填。示例值：张三",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 64
+                },
+                {
+                  "name": "mobile",
+                  "label": "联系人手机号联系人类型contact_type=SUPER时必填。示例值：13917364538",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 11
+                },
+                {
+                  "name": "contact_id_doc_type",
+                  "label": "联系人证件类型",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 10,
+                  "options": [
+                    {
+                      "value": "00"
+                    },
+                    {
+                      "value": "01"
+                    },
+                    {
+                      "value": "11"
+                    },
+                    {
+                      "value": "13"
+                    },
+                    {
+                      "value": "14"
+                    },
+                    {
+                      "value": "15"
+                    }
+                  ]
+                },
+                {
+                  "name": "id_card_number",
+                  "label": "联系人证件号码",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 32
+                },
+                {
+                  "name": "contact_period_begin",
+                  "label": "联系人证件生效日期",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 20
+                },
+                {
+                  "name": "contact_period_end",
+                  "label": "联系人证件到期日期",
+                  "kind": "text",
+                  "required": false,
+                  "condition": true,
+                  "maxLength": 20
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "agreement_info",
+      "label": "协议信息实体",
+      "required": false,
+      "condition": true,
+      "maxLength": 4096,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "*协议信息实体*jsonObject字符串",
+        "type": "object",
+        "fields": [
+          {
+            "name": "agreement_type",
+            "label": "*协议类型*",
+            "kind": "text",
+            "required": true,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              },
+              {
+                "value": "3"
+              }
+            ]
+          },
+          {
+            "name": "agreement_url",
+            "label": "*挂网协议地址*挂网协议必填",
+            "kind": "text",
+            "required": false,
+            "condition": true,
+            "maxLength": 256
+          },
+          {
+            "name": "agree_begin_date",
+            "label": "纸质协议开始日期",
+            "kind": "date",
+            "required": false,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "agree_end_date",
+            "label": "纸质协议结束日期",
+            "kind": "date",
+            "required": false,
+            "condition": false,
+            "maxLength": 8
+          },
+          {
+            "name": "message_send_type",
+            "label": "电子协议签约短信发送标识",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 1,
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "name": "agreement_async_return_url",
+            "label": "电子协议异步通知地址",
+            "kind": "text",
+            "required": false,
+            "condition": false,
+            "maxLength": 128
+          }
+        ]
+      }
+    }
+  ]
+}

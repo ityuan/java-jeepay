@@ -19,11 +19,7 @@
         </a-col>
         <a-col :span="12">
           <a-form-item label="商户号" name="mchNo">
-            <a-input
-              v-model:value="vdata.saveObject.mchNo"
-              placeholder="请输入"
-              :disabled="!vdata.isAdd"
-            />
+            <IdentitySelect kind="merchant" v-model:value="vdata.saveObject.mchNo" active-only :disabled="!vdata.isAdd" style="width: 100%" />
           </a-form-item>
         </a-col>
         <a-col :span="12">
@@ -72,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_MCH_APP, req } from '@/api/manage'
 import { reactive, ref, getCurrentInstance } from 'vue'
 const { $infoBox, $access, $hasAgentEnt, $SYS_NAME_MAP } =

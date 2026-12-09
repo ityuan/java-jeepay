@@ -1,8 +1,10 @@
-import definitions from '../data/huifupay-structured-fields.json'
+import legacyDefinitions from '../data/history/huifupay-structured-fields-20261208.json'
 import { huifupayAtMccOptions } from './huifupayOptions'
 export type StructuredDefinition = { label: string; type: string; fields: any[] }
-export function structuredDefinition(name: string, individual = false): StructuredDefinition | undefined {
-  const definition = (definitions.BUSINESS as Record<string, StructuredDefinition>)[name] || (definitions[individual ? 'INDV' : 'ENT'] as Record<string, StructuredDefinition>)[name]
+export function structuredDefinition(name: string, individual = false, schema?: Record<string, any>): StructuredDefinition | undefined {
+  const configured = schema ? [...(schema.BUSINESS || []), ...(schema[individual ? 'INDV' : 'ENT'] || [])].find(field => field.name === name)?.definition : undefined
+  const legacy = !schema || (!schema.REALNAME && !schema.WX_MERCHANT)
+  const definition = configured || (legacy ? (legacyDefinitions.BUSINESS as Record<string, StructuredDefinition>)[name] || (legacyDefinitions[individual ? 'INDV' : 'ENT'] as Record<string, StructuredDefinition>)[name] : undefined)
   if (definition && ['ali_conf_list', 'wx_conf_list'].includes(name)) {
     return { ...definition, fields: definition.fields.map(field => field.name === 'mcc'
       ? { ...field, options: huifupayAtMccOptions }

@@ -300,45 +300,5 @@ defineExpose({ show })
 </script>
 
 <style lang="less" scoped>
-.jeepay-card-content {
-  width: 100%;
-  position: relative;
-  background-color: @jee-card-back;
-  border-radius: 6px;
-  overflow: hidden;
-}
-.jeepay-card-ops {
-  width: 100%;
-  height: 50px;
-  background-color: @jee-card-back;
-  display: flex;
-  flex-direction: row;
-  justify-content: space-around;
-  align-items: center;
-  border-top: 1px solid @jee-back;
-  position: absolute;
-  bottom: 0;
-}
-.jeepay-card-content-header {
-  width: 100%;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-}
-.jeepay-card-content-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  align-items: center;
-}
-.title {
-  font-size: 16px;
-  font-family:
-    PingFang SC,
-    PingFang SC-Bold;
-  font-weight: 700;
-  color: #1a1a1a;
-  letter-spacing: 1px;
-}
+@import "@shared/styles/pay-interface-card.less";
 </style>

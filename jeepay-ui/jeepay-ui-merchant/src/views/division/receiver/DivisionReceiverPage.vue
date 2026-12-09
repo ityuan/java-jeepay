@@ -8,9 +8,9 @@
               v-model:value="vdata.searchData.appId"
               placeholder="选择应用"
               class="table-head-layout"
-            >
+             show-search option-filter-prop="label">
               <a-select-option key="">全部应用</a-select-option>
-              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId">
+              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId" :label="`${item.appName} ${item.appId}`">
                 {{ item.appName }} [{{ item.appId }}]
               </a-select-option>
             </a-select>

@@ -21,7 +21,7 @@
             />
             <!--            <jeepay-text-up :placeholder="'支付订单号'" :msg="vdata.searchData.payOrderId" v-model:value="vdata.searchData.payOrderId" />-->
             <!--            <jeepay-text-up :placeholder="'商户订单号'" :msg="vdata.searchData.mchOrderNo" v-model:value="vdata.searchData.mchOrderNo" />-->
-            <jeepay-text-up :placeholder="'应用AppId'" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" class="table-head-layout" :placeholder="'应用AppId'" />
 
             <a-select
               class="table-head-layout"
@@ -506,6 +506,7 @@
   </page-header-wrapper>
 </template>
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import RefundModal from './RefundModal.vue' // 退款弹出框
 import { API_URL_PAY_ORDER_LIST, API_URL_PAYWAYS_LIST, req } from '@/api/manage'
 import moment from 'moment'

@@ -9,9 +9,9 @@
               v-model:value="vdata.reqData.appId"
               @change="changeAppId"
               style="width: 300px"
-            >
+             show-search option-filter-prop="label">
               <a-select-option key="">请选择应用APPID</a-select-option>
-              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId">
+              <a-select-option v-for="item in vdata.mchAppList" :key="item.appId" :label="`${item.appName} ${item.appId}`">
                 {{ item.appName }} [{{ item.appId }}]
               </a-select-option>
             </a-select>

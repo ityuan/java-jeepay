@@ -56,15 +56,19 @@ class ApplymentIntegrationTest {
         db.execute("CREATE TABLE t_mch_info(mch_no VARCHAR(64) PRIMARY KEY,mch_name VARCHAR(64),isv_no VARCHAR(64),type INT,state INT)");
         db.execute("CREATE TABLE t_isv_info(isv_no VARCHAR(64) PRIMARY KEY,state INT)");
         db.execute("CREATE TABLE t_mch_app(app_id VARCHAR(64) PRIMARY KEY,app_name VARCHAR(64),mch_no VARCHAR(64),state INT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-        db.execute("CREATE TABLE t_pay_interface_define(if_code VARCHAR(20) PRIMARY KEY,state INT)");
+        db.execute("CREATE TABLE t_pay_interface_define(if_code VARCHAR(20) PRIMARY KEY,state INT,if_name VARCHAR(64),icon VARCHAR(255),bg_color VARCHAR(32),is_isv_mode INT DEFAULT 1)");
         db.execute("CREATE TABLE t_pay_interface_config(id BIGINT AUTO_INCREMENT PRIMARY KEY,info_type INT,info_id VARCHAR(64),if_code VARCHAR(20),if_params VARCHAR(4096),if_rate DECIMAL(20,6),state INT,created_uid BIGINT,created_by VARCHAR(64),updated_uid BIGINT,updated_by VARCHAR(64),UNIQUE(info_type,info_id,if_code))");
         db.execute("CREATE TABLE t_sys_entitlement(ent_id VARCHAR(64),ent_name VARCHAR(32),menu_icon VARCHAR(32),menu_uri VARCHAR(128),component_name VARCHAR(32),ent_type VARCHAR(2),quick_jump INT,state INT,pid VARCHAR(32),ent_sort INT,sys_type VARCHAR(8),created_at TIMESTAMP,updated_at TIMESTAMP,PRIMARY KEY(ent_id,sys_type))");
         String migration=Files.readString(Path.of("../docs/sql/channel-huifupay-applyment.sql")).replaceAll("(?m)^--.*$","");
         for(String sql:migration.split(";"))if(!sql.isBlank())db.execute(sql);
+        for(String sql:Files.readString(Path.of("../docs/sql/applyment-refactor.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
+        for(String sql:Files.readString(Path.of("../docs/sql/applyment-account-reuse.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
+        for(String sql:Files.readString(Path.of("../docs/sql/applyment-app-independent.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
         db.update("INSERT INTO t_isv_info VALUES ('I1',1)");
         db.update("INSERT INTO t_mch_info VALUES ('M1','测试商户','I1',2,1),('M2','其他商户','I1',2,1)");
         db.update("INSERT INTO t_mch_app(app_id,app_name,mch_no,state) VALUES ('APP1','应用一','M1',1),('APP2','应用二','M1',1),('OTHER','其他应用','M2',1)");
-        db.update("INSERT INTO t_pay_interface_define VALUES ('huifupay',1)");
+        db.update("INSERT INTO t_pay_interface_define(if_code,state) VALUES ('huifupay',1)");
+        db.update("UPDATE t_pay_interface_define SET is_support_applyment=1,applyment_version=?,applyment_params=? WHERE if_code='huifupay'",HuifupayApplymentSchema.VERSION,Files.readString(Path.of("../docs/channel/huifupay/applyment-form.json")));
         db.update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,state) VALUES (1,'I1','huifupay',?,1)","{\"sysId\":\"isv-test\",\"productId\":\"product-test\",\"privateKey\":\"test-only\",\"huifuPublicKey\":\"test-only\"}");
     }
     JSONObject request(String app) {
@@ -88,7 +92,7 @@ class ApplymentIntegrationTest {
             assertEquals(2,filtered.list(manager,1,null,null).getIntValue("total"));
             assertEquals(1,filtered.list(manager,1,"APP1",null).getIntValue("total"));
             assertEquals("M2",filtered.list(manager,1,null,"M2").getJSONArray("records").getJSONObject(0).getString("mchNo"));
-            assertEquals(1,filtered.list(merchant,1,null,"M2").getIntValue("total"));
+            assertEquals(0,filtered.list(merchant,1,null,"M2").getIntValue("total"));
             assertEquals(0,filtered.list(merchant,1,"OTHER",null).getIntValue("total"));
             assertTrue(filtered.list(manager,2,null,null).getJSONArray("records").isEmpty());
             assertEquals(0,filtered.list(manager,1,"APP1' OR '1'='1",null).getIntValue("total"));
@@ -111,11 +115,11 @@ class ApplymentIntegrationTest {
         assertEquals(0,service.list(merchant,1,null,null).getIntValue("total"));
         assertEquals(1,service.list(manager,1,null,null).getIntValue("total"));
     }
-    @Test void activeApplicationIsUniqueAcrossAppsAndConcurrentCreates() throws Exception {
+    @Test void differentAppsCanCreateIndependentApplicationsConcurrently() throws Exception {
         var executor=Executors.newFixedThreadPool(2);
         try {
             var tasks=List.<Callable<Boolean>>of(()->{try{service.save(null,request("APP1"),merchant);return true;}catch(BizException e){return false;}},()->{try{service.save(null,request("APP2"),merchant);return true;}catch(BizException e){return false;}});
-            var futures=executor.invokeAll(tasks);assertEquals(1,futures.stream().filter(f->{try{return f.get();}catch(Exception e){throw new RuntimeException(e);}}).count());
+            var futures=executor.invokeAll(tasks);assertEquals(2,futures.stream().filter(f->{try{return f.get();}catch(Exception e){throw new RuntimeException(e);}}).count());
         } finally {executor.shutdownNow();}
     }
     @Test void payloadEncryptedBoundToApplicationAndAbsentFromList() {
@@ -217,7 +221,7 @@ class ApplymentIntegrationTest {
     }
 
     @Test void fullDraftSubmissionOpeningQueryAndAutomaticConfigFlow() throws Exception {
-        var data=request("APP1");
+        var data=request("APP1");data.put("autoOpenBusiness",true);
         var basic=data.getJSONObject("basic");
         var schema=HuifupayApplymentSchema.schema().getJSONArray("ENT");
         for(int i=0;i<schema.size();i++) {
@@ -230,6 +234,10 @@ class ApplymentIntegrationTest {
         basic.put("contact_mobile_no","13800000000");basic.put("contact_email","test@example.invalid");
         basic.put("card_info","{\"card_type\":\"1\",\"card_name\":\"测试\",\"card_no\":\"test-card\"}");
         var business=JSON.parseObject("{\"wx_conf_list\":\"[{\\\"pay_scene\\\":\\\"1\\\",\\\"fee_rate\\\":\\\"0.60\\\"}]\",\"agreement_info\":\"{\\\"agreement_type\\\":\\\"0\\\",\\\"agreement_model\\\":\\\"TEST\\\"}\",\"sign_user_info\":\"{\\\"type\\\":\\\"LEGAL\\\",\\\"mobile_no\\\":\\\"13800000000\\\"}\"}");
+        var wxScenes=new JSONArray();
+        for(String scene:List.of("2","3","4","5")){JSONObject entry=new JSONObject();entry.put("pay_scene",scene);entry.put("fee_rate","0.60");wxScenes.add(entry);}
+        business.put("wx_conf_list",wxScenes.toJSONString());
+        data.put("wxMerchantConfig",JSON.parseObject("{\"wx_woa_app_id\":\"wx1111111111111111\",\"wx_woa_path\":\"https://merchant.example/pay/\",\"wx_applet_app_id\":\"wx2222222222222222\"}"));
         data.put("business",business);
         // 草稿允许缺少材料；模拟已经通过独立材料协议测试的上传结果。
         basic.keySet().removeIf(k->k.endsWith("_pic"));
@@ -251,20 +259,130 @@ class ApplymentIntegrationTest {
                     response.put("wx_conf_result_list",JSON.parseArray("[{\"wx_conf_status\":\"S\"}]"));
                     response.put("agreement_info_list",JSON.parseArray("[{\"agreement_type\":\"0\",\"con_stat\":\"5\"}]"));
                 }
+            } else if(path.equals("/v2/merchant/busi/config")) {
+                assertTrue(Set.of("01","02").contains(sent.getString("fee_type")));assertEquals("wx1111111111111111",sent.getString("wx_woa_app_id"));assertEquals("wx2222222222222222",sent.getString("wx_applet_app_id"));response.put("apply_no","WX-CONFIG-OWN-NO");
+            } else if(path.equals("/v2/merchant/busi/config/query")) {
+                response.putAll(wechatConfigResponse(false));
             } else fail("Unexpected path: "+path);
             return response;
         });
         var worker=new HuifupayApplymentWorker(service,adapter,results,configs,org.mockito.Mockito.mock(com.jeequan.jeepay.components.mq.vender.IMQSender.class),realNames);
+        // 开户资料齐全但业务配置缺失时，整次提交被阻止，不先发开户。
+        data.put("version",service.internal(id).getLongValue("version"));data.put("business",new JSONObject());
+        service.save(id,data,manager);
+        assertThrows(BizException.class,()->service.command(id,"SUBMIT",service.detail(id,manager),manager));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task",Integer.class));
+        data.put("business",business);data.put("version",service.internal(id).getLongValue("version"));service.save(id,data,manager);
         service.command(id,"SUBMIT",service.detail(id,manager),manager);
         worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='SUBMIT' AND applyment_id=?",id));
+        assertEquals("NOT_STARTED",service.internal(id).getString("busiState"));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='OPEN'",Integer.class));
+        assertThrows(BizException.class,()->service.command(id,"SUBMIT",service.detail(id,manager),manager));
         long q1=service.enqueue(service.internal(id),"QUERY","flow-query-1",new JSONObject());worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",q1));
         assertEquals("APPROVED",service.internal(id).getString("basicState"));
-        service.command(id,"OPEN",service.detail(id,manager),manager);
+        assertEquals("QUEUED",service.internal(id).getString("busiState"));
+        worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",q1));
+        assertEquals(1,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='OPEN'",Integer.class));
         worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='OPEN' AND applyment_id=?",id));
         long q2=service.enqueue(service.internal(id),"QUERY","flow-query-2",new JSONObject());worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",q2));
+        assertEquals("OPENED",service.internal(id).getString("busiState"));assertEquals("BUSI-FLOW",service.internal(id).getString("busiApplyNo"));
+        assertEquals("QUEUED",service.detail(id,manager).getString("wxConfigState"));
+        assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));
+        worker.execute(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",q2));
+        assertEquals(2,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'",Integer.class));
+        for(JSONObject task:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG' ORDER BY id"))worker.execute(task);
+        assertEquals("REVIEWING",service.detail(id,manager).getString("wxConfigState"));
+        assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));
+        for(JSONObject task:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG_QUERY' ORDER BY id"))worker.execute(task);
+        assertEquals("SUCCESS",service.detail(id,manager).getString("wxConfigState"));
         var completed=service.internal(id);assertEquals("OPENED",completed.getString("busiState"));assertEquals("SIGNED",completed.getString("signState"));assertEquals("SUCCESS",completed.getString("configState"));
         var config=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'");
+        assertEquals("wx1111111111111111",JSON.parseObject(config.getString("ifParams")).getString("wxAppId"));
+        assertEquals("wx2222222222222222",JSON.parseObject(config.getString("ifParams")).getString("wxLiteAppId"));
         assertEquals(0,config.getIntValue("state"));assertEquals("HF-FLOW",JSON.parseObject(config.getString("ifParams")).getString("huifuId"));
+    }
+
+    JSONObject wechatConfigResponse(boolean controlled) {
+        JSONArray records=new JSONArray();
+        for(String type:List.of("01","02")) {
+            JSONObject record=new JSONObject();record.put("fee_type",type);record.put("bank_channel_no","10000001");
+            JSONArray values=new JSONArray();
+            for(String[] item:List.of(new String[]{"1","wx2222222222222222"},new String[]{"2","wx1111111111111111"},new String[]{"3","https://merchant.example/pay/"})) {
+                JSONObject config=new JSONObject();config.put("config_type",item[0]);config.put("config_value",item[1]);if(controlled)config.put("control_flag","Y");values.add(config);
+            }
+            record.put("wx_config_list",values.toJSONString());records.add(record);
+        }
+        JSONObject response=new JSONObject();response.put("resp_code","00000000");response.put("atu_config_bo_list",records.toJSONString());return response;
+    }
+    JSONObject createWechatPlan() {
+        JSONObject request=request("APP1");
+        request.put("business",JSON.parseObject("{\"wx_conf_list\":\"[{\\\"pay_scene\\\":\\\"2\\\",\\\"fee_rate\\\":\\\"0.60\\\"},{\\\"pay_scene\\\":\\\"5\\\",\\\"fee_rate\\\":\\\"0.60\\\"}]\"}"));
+        request.put("wxMerchantConfig",JSON.parseObject("{\"wx_woa_app_id\":\"wx1111111111111111\",\"wx_woa_path\":\"https://merchant.example/pay/\",\"wx_applet_app_id\":\"wx2222222222222222\",\"wx_woa_secret\":\"private-secret\"}"));
+        JSONObject row=service.save(null,request,manager);
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',busi_state='OPENED',channel_mch_no='HF-WX' WHERE id=?",row.getLongValue("id"));
+        row=service.internal(row.getLongValue("id"));service.enqueueWechatConfigs(row);return row;
+    }
+    @Test void wechatConfigurationRequiresVerifiedResultsAndFencesConcurrentLocalAppChanges() {
+        JSONObject row=createWechatPlan();long id=row.getLongValue("id");
+        assertFalse(service.form(id,merchant).containsKey("wxMerchantConfig"));
+        assertFalse(service.detail(id,merchant).toJSONString().contains("private-secret"));
+        assertThrows(BizException.class,()->configs.syncWechatAppIds(id));
+        for(JSONObject source:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'")) {
+            results.wechatSubmitted(source,JSON.parseObject("{\"resp_code\":\"00000000\",\"huifu_id\":\"HF-WX\",\"apply_no\":\"OWN-WX-NO\"}"));
+            JSONObject query=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG_QUERY' AND applyment_id=? ORDER BY id DESC LIMIT 1",id);
+            assertFalse(results.wechatQueried(query,source,wechatConfigResponse(true)));
+            assertEquals("REVIEWING",service.repository().one("SELECT state FROM t_mch_applyment_task WHERE id=?",source.getLongValue("id")).getString("state"));
+            assertTrue(results.wechatQueried(query,source,wechatConfigResponse(false)));
+        }
+        service.repository().jdbc().update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,if_rate,state) VALUES(3,'APP1','huifupay',?,0.007,1)","{\"wxAppId\":\"changed-by-other\",\"terminalDeviceData\":\"keep\"}");
+        assertThrows(BizException.class,()->configs.syncWechatAppIds(id));
+        assertEquals("changed-by-other",service.currentWechatIds("APP1").getString("wxAppId"));
+        service.repository().jdbc().update("UPDATE t_pay_interface_config SET if_params=? WHERE info_type=3 AND info_id='APP1'","{\"terminalDeviceData\":\"keep\"}");
+        configs.syncWechatAppIds(id);
+        JSONObject config=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'");
+        JSONObject params=JSON.parseObject(config.getString("ifParams"));
+        assertEquals("wx1111111111111111",params.getString("wxAppId"));assertEquals("wx2222222222222222",params.getString("wxLiteAppId"));assertEquals("keep",params.getString("terminalDeviceData"));
+        assertEquals(1,config.getIntValue("state"));assertEquals(0,config.getBigDecimal("ifRate").compareTo(new java.math.BigDecimal("0.007")));assertFalse(params.toJSONString().contains("private-secret"));
+        assertNull(service.internal(id).getString("busiApplyNo"));assertNull(service.internal(id).getString("basicApplyNo"));
+    }
+
+    @Test void unknownWechatConfigurationOnlySchedulesVerificationAndExplicitQueryFailureDoesNotReopenBusiness() {
+        JSONObject row=createWechatPlan();long id=row.getLongValue("id");
+        JSONObject source=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG' ORDER BY id LIMIT 1");
+        results.wechatSubmitted(source,JSON.parseObject("{\"resp_code\":\"99999999\",\"resp_desc\":\"unknown\"}"));
+        assertEquals("UNKNOWN",service.repository().one("SELECT state FROM t_mch_applyment_task WHERE id=?",source.getLongValue("id")).getString("state"));
+        service.enqueueWechatConfigs(row);service.enqueueWechatConfigs(row);
+        assertEquals(2,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'",Integer.class));
+        JSONObject query=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG_QUERY' ORDER BY id LIMIT 1");
+        JSONObject expected=JSON.parseObject(crypto.decrypt(source.getString("requestCipher"),"task:"+source.getLongValue("id")));
+        expected.put("business_desc","AppID 主体不匹配");expected.put("bank_message","核对主体");
+        JSONArray failed=new JSONArray();failed.add(expected);JSONObject response=new JSONObject();response.put("resp_code","00000000");response.put("atu_config_bo_fail_list",failed.toJSONString());
+        assertFalse(results.wechatQueried(query,source,response));
+        assertEquals("FAILED",service.repository().one("SELECT state FROM t_mch_applyment_task WHERE id=?",source.getLongValue("id")).getString("state"));
+        assertEquals("OPENED",service.internal(id).getString("busiState"));assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));
+    }
+
+    @Test void automaticOpeningRequiresFrozenOperatorConfirmationAndNeverRetriesUnknownOrFailedOpening() {
+        var data=request("APP1");data.put("autoOpenBusiness",true);
+        data.put("business",JSON.parseObject("{\"agreement_info\":\"{\\\"agreement_type\\\":\\\"1\\\"}\",\"ali_conf_list\":\"[{\\\"pay_scene\\\":\\\"2\\\",\\\"fee_rate\\\":\\\"0.70\\\"}]\"}"));
+        var row=service.save(null,data,manager);long id=row.getLongValue("id");
+        assertTrue(service.autoOpenRequested(id));
+        assertFalse(service.form(id,merchant).containsKey("autoOpenBusiness"));
+        assertThrows(BizException.class,()->service.command(id,"SUBMIT",service.detail(id,merchant),merchant));
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',channel_mch_no='HF-AUTO' WHERE id=?",id);
+        service.autoOpenAfterApproval(service.internal(id));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='OPEN'",Integer.class));
+        service.repository().jdbc().update("UPDATE t_mch_applyment_revision SET frozen_at=CURRENT_TIMESTAMP WHERE applyment_id=?",id);
+        for(String state:List.of("REJECTED","UNKNOWN","QUEUED","REVIEWING","OPENED")) {
+            service.repository().jdbc().update("UPDATE t_mch_applyment SET busi_state=? WHERE id=?",state,id);
+            service.autoOpenAfterApproval(service.internal(id));
+        }
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='OPEN'",Integer.class));
+        for(String state:List.of("DRAFT","REVIEWING","UNKNOWN","REJECTED")) {
+            service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state=?,busi_state='NOT_STARTED' WHERE id=?",state,id);
+            service.autoOpenAfterApproval(service.internal(id));
+        }
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='OPEN'",Integer.class));
     }
 
     @Test void verifiedQueryAllowsDocumentedOptionalMerchantEcho() {
@@ -433,4 +551,133 @@ class ApplymentIntegrationTest {
         service.repository().jdbc().update("UPDATE t_mch_applyment SET busi_state='REVIEWING' WHERE id=1");
         assertThrows(BizException.class,()->realNames.load(1,manager));
     }
+    @Test void definitionSnapshotsRemainStableAndCatalogUsesMerchantScope() {
+        JSONObject schema=ApplymentDefinition.builtin("huifupay");schema.put("version","v2");schema.getJSONArray("ENT").getJSONObject(0).put("label","历史版本字段");
+        service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params=?,applyment_version='v2',if_name='汇付斗拱' WHERE if_code='huifupay'",schema.toJSONString());
+        JSONObject req=request("APP1");req.put("schemaVersion","v2");req.put("ifCode","huifupay");JSONObject row=service.save(null,req,merchant);
+        assertEquals("历史版本字段",service.schema("huifupay",row.getLongValue("id"),merchant).getJSONArray("ENT").getJSONObject(0).getString("label"));
+        schema.getJSONArray("ENT").getJSONObject(0).put("label","新版字段");schema.put("version","v3");service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params=?,applyment_version='v3' WHERE if_code='huifupay'",schema.toJSONString());
+        assertEquals("v2",service.schema("huifupay",row.getLongValue("id"),merchant).getString("version"));
+        assertEquals("v3",service.schema("huifupay",null,merchant).getString("version"));
+        assertTrue(service.channels("APP2",merchant).get(0).getBooleanValue("available"));
+        assertEquals(row.getLongValue("id"),service.channels("APP2",merchant).get(0).getLongValue("sourceId"));
+        assertThrows(BizException.class,()->service.channels("OTHER",merchant));
+        JSONObject filters=new JSONObject();filters.put("mchNo","M2");assertEquals(0L,service.list(merchant,1,filters).getLongValue("total"));
+        filters.clear();filters.put("mchName","测试");filters.put("basicState","DRAFT");assertEquals(1L,service.list(manager,1,filters).getLongValue("total"));
+        filters.put("basicState","APPROVED");assertEquals(0L,service.list(manager,1,filters).getLongValue("total"));
+    }
+    @Test void configuredFormsAreAuthoritativeButCannotChangeProtocolAndOldSnapshotsStayFrozen() {
+        JSONObject before=service.configuredTemplate("huifupay");
+        assertNotNull(before.getJSONArray("WX_MERCHANT"));assertNotNull(before.getJSONObject("REALNAME"));
+        JSONObject nested=before.getJSONArray("BUSINESS").stream().map(item->(JSONObject)item).filter(field->"wx_conf_list".equals(field.getString("name"))).findFirst().orElseThrow().getJSONObject("definition");
+        nested.getJSONArray("fields").getJSONObject(0).put("label","配置中的支付场景");
+        JSONObject validated=ApplymentDefinition.validate("huifupay",before.toJSONString(),"huifupay-form-test");
+        service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params=?,applyment_version='huifupay-form-test' WHERE if_code='huifupay'",validated.toJSONString());
+        JSONObject request=request("APP1");request.put("schemaVersion","huifupay-form-test");JSONObject row=service.save(null,request,manager);
+        String frozen=service.schema("huifupay",row.getLongValue("id"),manager).toJSONString();assertTrue(frozen.contains("配置中的支付场景"));
+        service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params='' WHERE if_code='huifupay'");
+        assertThrows(BizException.class,()->service.schema("huifupay",null,manager));
+        assertEquals(frozen,service.schema("huifupay",row.getLongValue("id"),manager).toJSONString());
+        JSONObject broken=JSON.parseObject(validated.toJSONString());broken.getJSONArray("BUSINESS").getJSONObject(0).put("required",true);
+        JSONObject weakened=broken;assertThrows(BizException.class,()->ApplymentDefinition.validate("huifupay",weakened.toJSONString(),"v3"));
+        broken=JSON.parseObject(validated.toJSONString());broken.getJSONArray("ENT").getJSONObject(0).put("name","sys_id");
+        JSONObject injected=broken;assertThrows(BizException.class,()->ApplymentDefinition.validate("huifupay",injected.toJSONString(),"v3"));
+    }
+
+    @Test void presentationSchemaCannotWeakenChannelContractOrInventAdapters() {
+        JSONObject schema=ApplymentDefinition.builtin("huifupay");
+        assertThrows(BizException.class,()->ApplymentDefinition.validate("wxpay",schema.toJSONString(),"v1"));
+        JSONObject first=schema.getJSONArray("ENT").getJSONObject(0);first.put("group","分组测试");
+        assertEquals("分组测试",ApplymentDefinition.validate("huifupay",schema.toJSONString(),"v1").getJSONArray("ENT").getJSONObject(0).getString("group"));
+        first.put("required",!first.getBooleanValue("required"));assertThrows(BizException.class,()->ApplymentDefinition.validate("huifupay",schema.toJSONString(),"v1"));
+        assertThrows(BizException.class,()->ApplymentDefinition.validate("huifupay","{}","v1"));
+    }
+    @Test void closedDefinitionBlocksNewApplicationsButPreservesHistory() {
+        JSONObject row=service.save(null,request("APP1"),merchant);
+        service.repository().jdbc().update("UPDATE t_pay_interface_define SET is_support_applyment=0 WHERE if_code='huifupay'");
+        assertTrue(service.definitions().isEmpty());assertThrows(BizException.class,()->service.schema("huifupay",null,merchant));
+        assertNotNull(service.schema("huifupay",row.getLongValue("id"),merchant));
+        JSONObject req=request("APP2");assertThrows(BizException.class,()->service.save(null,req,merchant));
+    }
+
+    JSONObject reuseCommand(long sourceId,ApplymentActor actor) {return configs.reusePreview(sourceId,"APP2",actor);}
+    @Test void reuseCreatesIndependentTargetRecordAndNeverCopiesOrSubmitsOnboarding() {
+        JSONObject source=ready();long sourceId=source.getLongValue("id");
+        JSONObject channel=service.channels("APP2",merchant).get(0);assertTrue(channel.getBooleanValue("canReuse"));assertTrue(channel.getBooleanValue("available"));assertNull(channel.get("existingId"));assertEquals("APP1",channel.getString("sourceAppId"));
+        JSONObject linked=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant);long id=linked.getLongValue("id");assertNotEquals(sourceId,id);assertEquals(sourceId,linked.getLongValue("sourceApplymentId"));assertEquals("APP2",linked.getString("appId"));assertEquals("APP1",service.internal(sourceId).getString("appId"));assertEquals(source.getLongValue("version"),service.internal(sourceId).getLongValue("version"));
+        assertEquals("SUCCESS",linked.getString("configState"));assertEquals("NOT_READY",service.internal(sourceId).getString("configState"));
+        var cfg=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP2'");assertEquals(0,cfg.getIntValue("state"));assertEquals("HF-TEST",JSON.parseObject(cfg.getString("ifParams")).getString("huifuId"));
+        assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));assertNull(service.internal(id).get("channelAccountSlot"));assertNull(service.internal(id).get("basicApplyNo"));assertNull(service.internal(id).get("busiApplyNo"));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task",Integer.class));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_revision WHERE applyment_id=?",Integer.class,id));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_material WHERE applyment_id=?",Integer.class,id));assertEquals(id,service.repository().one("SELECT applyment_id FROM t_mch_applyment_outbox").getLongValue("applymentId"));
+        assertEquals(id,service.channels("APP2",merchant).get(0).getLongValue("existingId"));assertEquals("CONTINUE",service.channels("APP2",merchant).get(0).getString("operation"));
+    }
+    @Test void targetAppListAndReadinessAreIndependentAndFollowSourceResult() {
+        long sourceId=ready().getLongValue("id");long id=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant).getLongValue("id");
+        JSONObject list=service.list(merchant,1,"APP2",null);assertEquals(1,list.getIntValue("total"));assertEquals(id,list.getJSONArray("records").getJSONObject(0).getLongValue("id"));
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET busi_state='REJECTED' WHERE id=?",sourceId);
+        assertEquals("REJECTED",service.detail(id,merchant).getString("busiState"));assertEquals("REJECTED",service.list(merchant,1,"APP2",null).getJSONArray("records").getJSONObject(0).getString("busiState"));assertThrows(BizException.class,()->configs.sync(id,new JSONObject(),merchant));
+    }
+    @Test void otherAppUnknownResultDoesNotBlockIndependentDraftButCannotBeReused() {
+        long sourceId=create().getLongValue("id");
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='UNKNOWN' WHERE id=?",sourceId);
+        JSONObject channel=service.channels("APP2",merchant).get(0);
+        assertEquals("CREATE",channel.getString("operation"));assertTrue(channel.getBooleanValue("available"));
+        assertFalse(channel.getBooleanValue("canReuse"));assertThrows(BizException.class,()->configs.reusePreview(sourceId,"APP2",merchant));
+        JSONObject second=service.save(null,request("APP2"),merchant);
+        assertEquals("APP2",second.getString("appId"));assertEquals("DRAFT",second.getString("basicState"));assertNull(second.get("sourceApplymentId"));
+        assertEquals("UNKNOWN",service.internal(sourceId).getString("basicState"));
+        assertThrows(BizException.class,()->service.save(null,request("APP1"),merchant));
+        assertThrows(BizException.class,()->service.save(null,request("APP2"),merchant));
+        assertEquals("CONTINUE",service.channels("APP1",merchant).get(0).getString("operation"));
+    }
+    @Test void readySourceAllowsEitherNewIndependentDraftOrReuse() {
+        JSONObject source=ready();long id=source.getLongValue("id");
+        JSONObject channel=service.channels("APP2",merchant).get(0);
+        assertTrue(channel.getBooleanValue("available"));assertTrue(channel.getBooleanValue("canReuse"));
+        JSONObject draft=service.save(null,request("APP2"),merchant);
+        assertNull(draft.get("sourceApplymentId"));assertEquals("DRAFT",draft.getString("basicState"));
+        assertEquals(source.getLongValue("version"),service.internal(id).getLongValue("version"));
+        assertThrows(BizException.class,()->configs.reusePreview(id,"APP2",merchant));
+        assertFalse(service.channels("APP2",merchant).get(0).getBooleanValue("available"));
+    }
+    @Test void sameAppConcurrentCreatesStillPreventDuplicateApplications() throws Exception {
+        var executor=Executors.newFixedThreadPool(2);
+        try {
+            Callable<Boolean> create=()->{try{service.save(null,request("APP1"),merchant);return true;}catch(BizException e){return false;}};
+            var futures=executor.invokeAll(List.of(create,create));
+            assertEquals(1,futures.stream().filter(f->{try{return f.get();}catch(Exception e){throw new RuntimeException(e);}}).count());
+        }finally{executor.shutdownNow();}
+    }
+    @Test void reuseRejectsCrossMerchantDisabledTargetAndBindingChains() {
+        long sourceId=ready().getLongValue("id");assertThrows(BizException.class,()->configs.reusePreview(sourceId,"OTHER",manager));assertThrows(BizException.class,()->configs.reusePreview(sourceId,"OTHER",merchant));assertThrows(BizException.class,()->configs.reusePreview(sourceId,"APP1",manager));
+        service.repository().jdbc().update("UPDATE t_mch_app SET state=0 WHERE app_id='APP2'");assertThrows(BizException.class,()->configs.reusePreview(sourceId,"APP2",merchant));service.repository().jdbc().update("UPDATE t_mch_app SET state=1 WHERE app_id='APP2'");
+        long linked=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant).getLongValue("id");assertThrows(BizException.class,()->configs.reusePreview(linked,"APP1",manager));
+    }
+    @Test void reuseFencesStaleSourceAndTargetAndRequiresExplicitConflictConfirmation() {
+        long sourceId=ready().getLongValue("id");JSONObject stale=reuseCommand(sourceId,manager);service.repository().jdbc().update("UPDATE t_mch_applyment SET version=version+1 WHERE id=?",sourceId);assertThrows(BizException.class,()->configs.reuse(sourceId,"APP2",stale,manager));
+        JSONObject beforeTarget=reuseCommand(sourceId,manager);service.repository().jdbc().update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,if_rate,state) VALUES (3,'APP2','huifupay',?,0.007000,1)","{\"huifuId\":\"OTHER\",\"wxAppId\":\"wx-own-app\",\"terminalDeviceData\":\"own-terminal\"}");assertThrows(BizException.class,()->configs.reuse(sourceId,"APP2",beforeTarget,manager));
+        JSONObject preview=reuseCommand(sourceId,manager);assertTrue(preview.getBooleanValue("conflict"));assertThrows(BizException.class,()->configs.reuse(sourceId,"APP2",preview,manager));preview.put("replaceConfirmed",true);assertThrows(BizException.class,()->configs.reuse(sourceId,"APP2",preview,merchant));
+        assertEquals(1,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment",Integer.class));configs.reuse(sourceId,"APP2",preview,manager);
+        JSONObject cfg=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP2'");JSONObject params=JSON.parseObject(cfg.getString("ifParams"));assertEquals("HF-TEST",params.getString("huifuId"));assertEquals("wx-own-app",params.getString("wxAppId"));assertEquals("own-terminal",params.getString("terminalDeviceData"));assertEquals("0.007000",cfg.getBigDecimal("ifRate").toPlainString());assertEquals(1,cfg.getIntValue("state"));
+    }
+    @Test void duplicateAndConcurrentReuseAreIdempotentWithoutDuplicateTasks() throws Exception {
+        long sourceId=ready().getLongValue("id");JSONObject command=reuseCommand(sourceId,merchant);var executor=Executors.newFixedThreadPool(2);
+        try {var futures=executor.invokeAll(List.<Callable<Long>>of(()->configs.reuse(sourceId,"APP2",command,merchant).getLongValue("id"),()->configs.reuse(sourceId,"APP2",command,merchant).getLongValue("id")));long id=futures.get(0).get();assertEquals(id,futures.get(1).get());assertEquals(id,configs.reuse(sourceId,"APP2",command,merchant).getLongValue("id"));}finally{executor.shutdownNow();}
+        assertEquals(2,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment",Integer.class));assertEquals(1,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_outbox",Integer.class));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task",Integer.class));
+    }
+    @Test void boundRecordsCannotSubmitUploadEditOrStartIndependentRealNameAndQueryUsesSource() {
+        long sourceId=ready().getLongValue("id");JSONObject linked=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant);long id=linked.getLongValue("id");
+        assertThrows(BizException.class,()->service.form(id,merchant));assertThrows(BizException.class,()->service.schema("huifupay",id,merchant));assertThrows(BizException.class,()->service.save(id,request("APP2"),merchant));assertThrows(BizException.class,()->service.material(id,"F07",new byte[]{1},"image/png",merchant));assertThrows(BizException.class,()->realNames.load(id,merchant));assertThrows(BizException.class,()->service.enqueue(service.internal(id),"SUBMIT","invalid-bound-submit",new JSONObject()));
+        JSONObject command=new JSONObject();command.put("version",linked.getLongValue("version"));for(String action:List.of("SUBMIT","OPEN","CLOSE","RECOVER"))assertThrows(BizException.class,()->service.command(id,action,command,manager));service.command(id,"QUERY",command,merchant);
+        JSONObject task=service.repository().one("SELECT * FROM t_mch_applyment_task");assertEquals(sourceId,task.getLongValue("applymentId"));assertEquals("QUERY",task.getString("taskType"));assertEquals("APP2",service.internal(id).getString("appId"));
+    }
+    @Test void reuseRollsBackAtomicallyAndSourceIdentityDriftDoesNotOverwriteTarget() {
+        long sourceId=ready().getLongValue("id");JSONObject command=reuseCommand(sourceId,merchant);
+        assertThrows(IllegalStateException.class,()->new TransactionTemplate(tx).executeWithoutResult(status->{configs.reuse(sourceId,"APP2",command,merchant);throw new IllegalStateException("rollback");}));assertEquals(1,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment",Integer.class));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_app_binding",Integer.class));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_pay_interface_config WHERE info_type=3",Integer.class));
+        long id=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant).getLongValue("id");service.repository().jdbc().update("UPDATE t_mch_applyment SET channel_mch_no='CHANGED' WHERE id=?",sourceId);assertTrue(service.detail(id,merchant).getBooleanValue("sourceChanged"));assertThrows(BizException.class,()->configs.sync(id,new JSONObject(),manager));assertEquals("HF-TEST",JSON.parseObject(service.repository().one("SELECT if_params FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP2'").getString("ifParams")).getString("huifuId"));
+    }
+    @Test void closingUnsubmittedOriginalReleasesAccountSlotForNewApplication() {
+        JSONObject row=create(),command=new JSONObject();command.put("version",row.getLongValue("version"));service.command(row.getLongValue("id"),"CLOSE",command,merchant);assertNull(service.internal(row.getLongValue("id")).get("channelAccountSlot"));assertTrue(service.channels("APP2",merchant).get(0).getBooleanValue("available"));assertNotNull(service.save(null,request("APP2"),merchant));
+    }
+
 }

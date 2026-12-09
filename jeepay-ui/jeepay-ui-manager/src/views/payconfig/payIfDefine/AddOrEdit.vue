@@ -70,6 +70,7 @@
             <a-textarea v-model:value="vdata.saveObject.normalMchParams" placeholder="请输入" />
           </a-form-item>
         </a-col>
+        <a-col :span="24"><ApplymentDefinitionEditor v-model="vdata.saveObject" :load-template="loadApplymentTemplate" /></a-col>
         <a-col :span="12">
           <a-form-item label="状态" name="state">
             <a-radio-group v-model:value="vdata.saveObject.state">
@@ -127,6 +128,8 @@
 <script setup lang="ts">
 import { API_URL_IFDEFINES_LIST, API_URL_PAYWAYS_LIST, req, upload } from '@/api/manage'
 import { reactive, ref, getCurrentInstance, computed } from 'vue'
+import ApplymentDefinitionEditor from '@shared/components/applyment/ApplymentDefinitionEditor.vue'
+import request from '@/http/request'
 import { toColorInputValue } from '@shared/utils/color'
 
 const { $infoBox, $access } = getCurrentInstance()!.appContext.config.globalProperties
@@ -198,6 +201,8 @@ function show(ifCode) {
     isIsvMode: 1,
     state: 1,
     configPageType: 1,
+    isSupportApplyment: 0,
+    applymentVersion: '1.0',
   }
 
   if (infoFormModel.value) {
@@ -225,6 +230,7 @@ function show(ifCode) {
 function onClose() {
   vdata.open = false
 }
+async function loadApplymentTemplate() { return request.request({ url: `/api/payIfDefines/${vdata.saveObject.ifCode}/applymentTemplate`, method: 'GET' }, true, true, false) }
 // 表单提交
 function onSubmit() {
   infoFormModel.value.validate().then((valid) => {

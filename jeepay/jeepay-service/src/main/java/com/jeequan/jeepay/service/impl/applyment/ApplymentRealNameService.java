@@ -27,7 +27,7 @@ public class ApplymentRealNameService {
         return JSON.parseObject(service.crypto().decrypt(task.getString("requestCipher"), "task:" + task.getLongValue("id")));
     }
     private JSONObject ready(long id, ApplymentActor actor, boolean lock) {
-        JSONObject row = service.owned(id, actor, lock); service.currentIdentity(row); service.queryConfig(row);
+        JSONObject row = service.owned(id, actor, lock); service.requireOriginal(row); service.currentIdentity(row); service.queryConfig(row);
         if (!"APPROVED".equals(row.getString("basicState")) || !"OPENED".equals(row.getString("busiState")) || row.getString("channelMchNo") == null)
             throw new BizException("请先查询并确认开户及支付业务开通成功，再办理实名认证");
         return row;
@@ -60,7 +60,10 @@ public class ApplymentRealNameService {
             }
         }
         JSONObject result = new JSONObject(); result.put("records", records(row, source.getLongValue("id")));
-        JSONObject schema = new JSONObject(); schema.put("WX", HuifupayRealNameSchema.fields("WX")); schema.put("ALI", HuifupayRealNameSchema.fields("ALI")); result.put("schema", schema);
+        JSONObject frozen=service.schema(row.getString("ifCode"),row.getLongValue("id"),new ApplymentActor("MGR",0L,null));
+        JSONObject schema=frozen.getJSONObject("REALNAME");
+        if(schema==null){schema=new JSONObject();schema.put("WX",HuifupayRealNameSchema.legacyFields("WX"));schema.put("ALI",HuifupayRealNameSchema.legacyFields("ALI"));}
+        result.put("schema",schema);
         return result;
     }
     private JSONObject record(long id, long rid, ApplymentActor actor, boolean lock) {

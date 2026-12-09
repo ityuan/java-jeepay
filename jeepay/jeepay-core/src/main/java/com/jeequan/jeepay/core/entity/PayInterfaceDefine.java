@@ -82,6 +82,11 @@ public class PayInterfaceDefine extends BaseModel implements Serializable {
     @Schema(title = "configPageType", description = "支付参数配置页面类型:1-JSON渲染,2-自定义")
     private Byte configPageType;
 
+    private Byte isSupportApplyment;
+    private String applymentParams;
+    private String applymentVersion;
+    private String applymentDesc;
+
     /**
      * ISV接口配置定义描述,json字符串
      */

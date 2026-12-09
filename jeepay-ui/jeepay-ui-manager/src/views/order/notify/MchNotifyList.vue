@@ -19,9 +19,9 @@
               :placeholder="'商户订单号'"
               v-model:value="vdata.searchData.mchOrderNo"
             />
-            <jeepay-text-up :placeholder="'商户号'" v-model:value="vdata.searchData.mchNo" />
+            <IdentitySelect kind="merchant" v-model:value="vdata.searchData.mchNo" class="table-head-layout" :placeholder="'商户号'" />
             <jeepay-text-up :placeholder="'服务商号'" v-model:value="vdata.searchData.isvNo" />
-            <jeepay-text-up :placeholder="'应用AppId'" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" :mch-no="vdata.searchData.mchNo" class="table-head-layout" :placeholder="'应用AppId'" />
             <a-select
               v-model:value="vdata.searchData.state"
               placeholder="通知状态"
@@ -240,6 +240,7 @@
   </page-header-wrapper>
 </template>
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_MCH_NOTIFY_LIST, req, mchNotifyResend } from '@/api/manage'
 import moment from 'moment'
 import { reactive, computed, ref, getCurrentInstance } from 'vue'

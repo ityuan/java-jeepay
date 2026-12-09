@@ -22,7 +22,7 @@
             <!--            <jeepay-text-up :placeholder="'商户退款单号'" :msg="searchData.mchRefundNo" v-model:value="searchData.mchRefundNo" />-->
             <!--            <jeepay-text-up :placeholder="'支付订单号'" :msg="searchData.payOrderId" v-model:value="searchData.payOrderId" />-->
             <!--            <jeepay-text-up :placeholder="'渠道订单号'" :msg="searchData.channelPayOrderNo" v-model:value="searchData.channelPayOrderNo" />-->
-            <jeepay-text-up placeholder="应用AppId" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" class="table-head-layout" placeholder="应用AppId" />
             <a-select
               v-model:value="vdata.searchData.state"
               placeholder="退款状态"
@@ -406,6 +406,7 @@
   </page-header-wrapper>
 </template>
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_REFUND_ORDER_LIST, req } from '@/api/manage'
 import dayjs from 'dayjs'
 import { reactive, getCurrentInstance, ref } from 'vue'

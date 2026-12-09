@@ -1,3 +1,29 @@
+本地后端一键管理（dev.sh）
+
+在项目根目录进入 jeepay 后执行：
+
+cd jeepay
+./dev.sh start                  # 启动三个后端；首次缺少 JAR 时自动打包
+./dev.sh status                 # 查看 PID、端口和运行状态
+./dev.sh stop                   # 优雅关闭三个后端
+./dev.sh restart --build        # 源码修改后：停止、重新打包、启动
+./dev.sh restart manager        # 只重启运营端，使用现有 JAR
+./dev.sh logs payment           # 查看支付网关最近的控制台日志
+./dev.sh help                   # 全部参数说明
+
+默认端口：支付 9216、运营 9217、商户 9218。
+脚本自动选择可用的 JDK 17+，优先使用有效 JAVA_HOME，兼容本机 ServBay JDK 17。
+PID 在 jeepay/.dev/run/，日志在 jeepay/.dev/logs/jeepay-{服务}/console.log。
+原 logback 业务日志也进入同一服务目录，避免 currentLoggerFilePath_IS_UNDEFINED。
+修改了 Java 或公共配置后用 restart --build；普通 start 不会检测源码更新。
+构建要求所有后端已停止，不会覆盖运行中的 JAR。
+默认停止超时保留进程，必要时显式使用 ./dev.sh stop --force。
+状态仅表示本地进程与端口，不代表真实支付通道可用。
+本脚本管理当前项目的 JAR 进程（包括手动启动），不接管 IDE 内运行的 Java 进程。
+MySQL、Redis、RocketMQ 和前端仍按下面原有步骤准备，不受 start/stop 影响。
+
+以下保留原环境配置和手动启动步骤：
+
 你目前完成了数据库初始化。**本地完整启动还需要：配置数据库连接、启动 RocketMQ、启动 3 个 Java 服务和 2 个前端。**
 
 我检查了当前源码和 ServBay 环境，结果如下：

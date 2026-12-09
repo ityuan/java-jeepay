@@ -4,7 +4,7 @@
       <div class="table-page-search-wrapper">
         <a-form layout="inline" class="table-head-ground">
           <div class="table-layer">
-            <jeepay-text-up placeholder="应用AppId" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" class="table-head-layout" placeholder="应用AppId" />
             <jeepay-text-up placeholder="应用名称" v-model:value="vdata.searchData.appName" />
             <a-select
               v-model:value="vdata.searchData.state"
@@ -105,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_MCH_APP, req } from '@/api/manage'
 import MchAppAddOrEdit from './AddOrEdit.vue'
 import MchPayIfConfigList from './MchPayIfConfigList.vue'

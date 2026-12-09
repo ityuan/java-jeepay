@@ -26,13 +26,19 @@ public class MchApplymentController extends CommonCtrl {
     }
     @GetMapping
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_LIST')")
-    public ApiRes list(@RequestParam(defaultValue="1") int pageNumber,@RequestParam(required=false) String appId,@RequestParam(required=false) String mchNo) {return ApiRes.ok(service.list(actor(),pageNumber,appId,mchNo));}
+    public ApiRes list(@RequestParam(defaultValue="1") int pageNumber,@RequestParam Map<String,String> filters) {return ApiRes.ok(service.list(actor(),pageNumber,new JSONObject(new java.util.HashMap<String,Object>(filters))));}
     @GetMapping("/availableApps")
     @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
     public ApiRes apps(@RequestParam(defaultValue="") String search) {return ApiRes.ok(service.apps(actor(),search));}
     @GetMapping("/schema")
     @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD','ENT_MCH_APPLYMENT_EDIT')")
-    public ApiRes schema() {JSONObject result=HuifupayApplymentSchema.schema(actor().manager());result.put("version",HuifupayApplymentSchema.VERSION);return ApiRes.ok(result);}
+    public ApiRes schema(@RequestParam(defaultValue="huifupay") String ifCode,@RequestParam(required=false) Long id) {return ApiRes.ok(service.schema(ifCode,id,actor()));}
+    @GetMapping("/definitions")
+    @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
+    public ApiRes definitions() {return ApiRes.ok(service.definitions());}
+    @GetMapping("/availableChannels")
+    @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
+    public ApiRes channels(@RequestParam String appId) {return ApiRes.ok(service.channels(appId,actor()));}
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_VIEW')")
     public ApiRes detail(@PathVariable long id) {return ApiRes.ok(service.detail(id,actor()));}
@@ -48,6 +54,12 @@ public class MchApplymentController extends CommonCtrl {
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_EDIT')")
     public ApiRes update(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.save(id,data,actor()));}
+    @GetMapping("/{id}/reusePreview")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_ADD') and hasAuthority('ENT_MCH_APPLYMENT_SYNC')")
+    public ResponseEntity<ApiRes> reusePreview(@PathVariable long id,@RequestParam String appId) {return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiRes.ok(configs.reusePreview(id,appId,actor())));}
+    @PostMapping("/{id}/reuse")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_ADD') and hasAuthority('ENT_MCH_APPLYMENT_SYNC')")
+    public ApiRes reuse(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(configs.reuse(id,data.getString("appId"),data,actor()));}
     @GetMapping("/{id}/configPreview")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SYNC')")
     public ApiRes preview(@PathVariable long id) {return ApiRes.ok(configs.preview(id,actor()));}
@@ -69,7 +81,7 @@ public class MchApplymentController extends CommonCtrl {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff").contentType(MediaType.parseMediaType(row.getString("mediaType"))).body(bytes);
     }
     @PostMapping("/{id}/submit")
-    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SUBMIT')")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SUBMIT') and (!@mchApplymentService.autoOpenRequested(#id) or hasAuthority('ENT_MCH_APPLYMENT_OPEN'))")
     public ApiRes submit(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.command(id,"SUBMIT",data,actor()));}
     @PostMapping("/{id}/query")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_QUERY')")

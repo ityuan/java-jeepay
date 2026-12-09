@@ -1,7 +1,7 @@
 <template>
   <a-row :gutter="16">
     <a-col v-for="field in fields" :key="field.name" :xs="24" :md="field.kind === 'json' ? 24 : 12">
-      <a-form-item :label="field.label + (field.required ? '（提交时必填）' : '')" :name="nested ? undefined : [section || 'basic', field.name]" :tooltip="field.description">
+      <a-form-item :data-applyment-field="field.name" :label="field.label + (field.required ? '（提交时必填）' : '')" :name="nested ? undefined : [section || 'basic', field.name]" :tooltip="field.description">
         <template v-if="field.kind === 'material'">
           <a-input :value="modelValue[field.name]" readonly placeholder="请上传本申请的材料" />
           <a-form-item-rest>
@@ -15,7 +15,7 @@
             <a-typography-paragraph v-if="modelValue[field.name]" type="secondary">材料已保存；系统将自动上传渠道，完成后可提交进件。</a-typography-paragraph>
           </a-form-item-rest>
         </template>
-        <SettlementCard v-else-if="field.name === 'card_info' && !nested" :required-only="requiredOnly" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @error="value => emit('error', value)" :model-value="modelValue[field.name]" :individual="individual" @update:model-value="value => change(field.name, value)" />
+        <SettlementCard v-else-if="field.name === 'card_info' && !nested" :definition="field.definition" :required-only="requiredOnly" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @error="value => emit('error', value)" :model-value="modelValue[field.name]" :individual="individual" @update:model-value="value => change(field.name, value)" />
         <AreaSelect v-else-if="areaKind(field.name)" :kind="areaKind(field.name)!" :value="modelValue[field.name]" :province="modelValue[field.name.startsWith('reg_') ? 'reg_prov_id' : 'prov_id']" :city="modelValue[field.name.startsWith('reg_') ? 'reg_area_id' : 'area_id']" @update:value="value => emit('update:modelValue', selectArea(modelValue, field.name, value))" />
         <a-select
           v-else-if="field.name === 'mcc' && !nested"
@@ -29,10 +29,12 @@
         />
         <a-select v-else-if="enumOptions(field)" :value="modelValue[field.name]" @update:value="value => change(field.name, value)" :options="enumOptions(field)" show-search :filter-option="filterEnumOption" :placeholder="'请选择' + field.label" allow-clear />
         <a-form-item-rest v-else-if="field.kind === 'json' && (field.definition || structuredDefinition(field.name, individual))">
-          <StructuredField :required-only="requiredOnly" :definition="field.definition || structuredDefinition(field.name, individual)!" :model-value="modelValue[field.name]" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
+          <FlatBusinessField v-if="businessFlat" :name="field.name" :definition="field.definition || structuredDefinition(field.name, individual)!" :model-value="modelValue[field.name]" :basic="basic || {}" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
+          <StructuredField v-else :required-only="requiredOnly" :definition="field.definition || structuredDefinition(field.name, individual)!" :model-value="modelValue[field.name]" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
         </a-form-item-rest>
         <BranchSelect v-else-if="field.name === 'branch_code'" :value="modelValue[field.name]" @select="(value, option) => emit('update:modelValue', selectBranch(modelValue, value, option))" />
         <a-textarea v-else-if="field.kind === 'json'" :value="modelValue[field.name]" :rows="4" :maxlength="field.maxLength" :placeholder="jsonHint(field.name)" @update:value="value => change(field.name, value)" />
+        <a-input-password v-else-if="field.kind === 'password'" :value="modelValue[field.name]" :maxlength="field.maxLength" autocomplete="new-password" @update:value="value => change(field.name, value)" />
         <a-date-picker v-else-if="field.kind === 'date' || field.name.endsWith('_date')" :value="modelValue[field.name] || undefined" format="YYYY-MM-DD" :value-format="field.valueFormat || 'YYYYMMDD'" :placeholder="'请选择' + field.label" style="width: 100%" allow-clear @update:value="value => change(field.name, value || undefined)" />
         <a-input v-else :value="modelValue[field.name]" :maxlength="field.maxLength" :placeholder="field.label" autocomplete="off" @update:value="value => change(field.name, value)" />
       </a-form-item>
@@ -46,6 +48,7 @@ import { resolveMaterialFileType } from '../../utils/huifupayMaterials'
 import { getFieldEnumOptions, filterEnumOption } from '../../utils/huifupayEnums'
 import SettlementCard from './SettlementCard.vue'
 import StructuredField from './StructuredField.vue'
+import FlatBusinessField from './FlatBusinessField.vue'
 import BranchSelect from './BranchSelect.vue'
 import { selectBranch } from '../../utils/huifupayBranches'
 import { structuredDefinition } from '../../utils/huifupayStructured'
@@ -53,7 +56,7 @@ import AreaSelect from './AreaSelect.vue'
 import { areaKind, selectArea } from '../../utils/huifupayAreas'
 import MaterialImage from './MaterialImage.vue'
 import { huifupayMccOptions, filterHuifupayMcc } from '../../utils/huifupayOptions'
-const props = defineProps<{ fields: any[]; modelValue: Record<string, any>; applicationId?: number; individual?: boolean; section?: string; nested?: boolean; requiredOnly?: boolean; uploadMaterial: Function; loadMaterial?: Function; ensureApplication?: () => Promise<number> }>()
+const props = defineProps<{ fields: any[]; modelValue: Record<string, any>; applicationId?: number; individual?: boolean; section?: string; nested?: boolean; businessFlat?: boolean; basic?: Record<string, any>; requiredOnly?: boolean; uploadMaterial: Function; loadMaterial?: Function; ensureApplication?: () => Promise<number> }>()
 const emit = defineEmits(['update:modelValue', 'uploaded', 'error'])
 const uploading = reactive<Record<string, boolean>>({})
 const options: Record<string, any[]> = {

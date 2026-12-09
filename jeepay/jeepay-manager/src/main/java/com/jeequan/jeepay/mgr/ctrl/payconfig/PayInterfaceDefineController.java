@@ -51,6 +51,7 @@ import java.util.List;
 @RequestMapping("api/payIfDefines")
 public class PayInterfaceDefineController extends CommonCtrl {
 
+    @Autowired private com.jeequan.jeepay.service.impl.applyment.MchApplymentService applymentService;
     @Autowired private PayInterfaceDefineService payInterfaceDefineService;
     @Autowired private PayOrderService payOrderService;
     @Autowired private PayInterfaceConfigService payInterfaceConfigService;
@@ -127,6 +128,7 @@ public class PayInterfaceDefineController extends CommonCtrl {
             jsonArray.add(object);
         }
         payInterfaceDefine.setWayCodes(jsonArray);
+        validateApplyment(payInterfaceDefine);
 
         boolean result = payInterfaceDefineService.save(payInterfaceDefine);
         if (!result) {
@@ -173,6 +175,7 @@ public class PayInterfaceDefineController extends CommonCtrl {
             jsonArray.add(object);
         }
         payInterfaceDefine.setWayCodes(jsonArray);
+        validateApplyment(payInterfaceDefine);
 
         boolean result = payInterfaceDefineService.updateById(payInterfaceDefine);
         if (!result) {
@@ -207,6 +210,23 @@ public class PayInterfaceDefineController extends CommonCtrl {
             return ApiRes.fail(ApiCodeEnum.SYS_OPERATION_FAIL_DELETE);
         }
         return ApiRes.ok();
+    }
+
+    @GetMapping("/{ifCode}/applymentTemplate")
+    @PreAuthorize("hasAnyAuthority('ENT_PC_IF_DEFINE_ADD','ENT_PC_IF_DEFINE_EDIT','ENT_PC_IF_DEFINE_VIEW')")
+    public ApiRes applymentTemplate(@PathVariable String ifCode) {return ApiRes.ok(applymentService.configuredTemplate(ifCode));}
+
+    private void validateApplyment(PayInterfaceDefine define) {
+        if(define.getIsSupportApplyment()==null)define.setIsSupportApplyment((byte)0);
+        if(define.getIsSupportApplyment()!=0&&define.getIsSupportApplyment()!=1)throw new BizException("进件开关无效");
+        if(define.getApplymentDesc()!=null&&define.getApplymentDesc().length()>500)throw new BizException("进件说明最多500字");
+        if(define.getIsSupportApplyment()==1) {
+            if(!Byte.valueOf((byte)1).equals(define.getIsIsvMode()))throw new BizException("进件需要支持服务商子商户模式");
+            var schema=com.jeequan.jeepay.core.model.applyment.ApplymentDefinition.validate(define.getIfCode(),define.getApplymentParams(),define.getApplymentVersion());
+            define.setApplymentParams(schema.toJSONString());
+            PayInterfaceDefine old=payInterfaceDefineService.getById(define.getIfCode());
+            if(old!=null&&old.getApplymentParams()!=null&&!old.getApplymentParams().equals(define.getApplymentParams())&&java.util.Objects.equals(old.getApplymentVersion(),define.getApplymentVersion()))throw new BizException("表单定义已变更，请递增表单版本");
+        }
     }
 
 }

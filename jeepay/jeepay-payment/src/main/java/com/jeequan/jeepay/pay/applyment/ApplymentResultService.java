@@ -2,6 +2,7 @@ package com.jeequan.jeepay.pay.applyment;
 
 import com.alibaba.fastjson.*;
 import com.jeequan.jeepay.core.model.applyment.ApplymentActor;
+import com.jeequan.jeepay.core.model.applyment.HuifupayWechatConfig;
 import com.jeequan.jeepay.service.impl.applyment.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,7 +96,44 @@ public class ApplymentResultService {
         if (business != null && !"REJECTED".equals(busiState)) error = null;
         else if (business == null && !Set.of("REJECTED", "UNKNOWN").contains(busiState)) error = null;
         service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state=?,busi_state=?,sign_state=?,result_cipher=?,last_error_code=?,version=version+1 WHERE id=?", basicState, busiState, signState, service.crypto().encrypt(trusted.toJSONString(), "result:" + id), error, id);
+        service.autoOpenAfterApproval(service.internal(id));
+        service.enqueueWechatConfigs(service.internal(id));
         service.log(id, "QUERY_RESULT", "已核对渠道审核、开通及签约状态", new ApplymentActor("SYSTEM", 0L, row.getString("mchNo")));
+    }
+    @Transactional(rollbackFor=Exception.class)
+    public void wechatSubmitted(JSONObject task,JSONObject response) {
+        long id=task.getLongValue("applymentId");JSONObject row=service.repository().one("SELECT * FROM t_mch_applyment WHERE id=? FOR UPDATE",id);
+        if(row.getIntValue("currentRevision")!=task.getIntValue("revisionNo"))return;
+        if(response.getString("huifu_id")!=null&&!Objects.equals(row.getString("channelMchNo"),response.getString("huifu_id")))throw new SecurityException("微信配置响应商户号不匹配");
+        String code=response.getString("resp_code");
+        boolean accepted=Set.of("00000000","00000100","90000000").contains(code==null?"":code);
+        String state=accepted?"REVIEWING":Set.of("00000102","00000113","00000002","00000003","00000004","00000005","99999999").contains(code==null?"":code)||code==null||!code.matches("\\d{8}")?"UNKNOWN":"FAILED";
+        JSONObject message=new JSONObject();message.put("code",safeCode(code));message.put("description",response.getString("resp_desc"));message.put("applyNo",response.getString("apply_no"));
+        service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state=?,result_cipher=?,last_error_code=?,lease_until=NULL WHERE id=?",state,service.crypto().encrypt(message.toJSONString(),"taskResult:"+task.getLongValue("id")),accepted?null:safeCode(code),task.getLongValue("id"));
+        if(!"FAILED".equals(state))service.enqueueWechatQuery(row,task.getLongValue("id"));
+        service.log(id,"WX_CONFIG_SUBMIT","微信商户配置响应已记录，等待查询核验",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));
+    }
+    @Transactional(rollbackFor=Exception.class)
+    public boolean wechatQueried(JSONObject query,JSONObject source,JSONObject response) {
+        long id=query.getLongValue("applymentId");JSONObject row=service.repository().one("SELECT * FROM t_mch_applyment WHERE id=? FOR UPDATE",id);
+        if(row.getIntValue("currentRevision")!=query.getIntValue("revisionNo"))return false;
+        if(!"00000000".equals(response.getString("resp_code")))throw new IllegalStateException("微信配置查询未成功");
+        if(response.getString("huifu_id")!=null&&!Objects.equals(row.getString("channelMchNo"),response.getString("huifu_id")))throw new SecurityException("微信配置查询商户号不匹配");
+        JSONObject expected=JSON.parseObject(service.crypto().decrypt(source.getString("requestCipher"),"task:"+source.getLongValue("id")));
+        boolean verified=HuifupayWechatConfig.verified(expected,response);
+        if(verified) {
+            JSONObject result=new JSONObject();result.put("code","00000000");result.put("description","微信商户配置已通过查询核验");
+            service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='SUCCESS',last_error_code=NULL,result_cipher=?,lease_until=NULL WHERE id=?",service.crypto().encrypt(result.toJSONString(),"taskResult:"+source.getLongValue("id")),source.getLongValue("id"));
+            service.log(id,"WX_CONFIG_VERIFIED","微信商户配置已核验，等待同步目标应用 AppID",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));
+        } else {
+            JSONObject failure=HuifupayWechatConfig.failure(expected,response);
+            if(failure!=null) {
+                JSONObject result=new JSONObject();result.put("code","WX_CONFIG_REJECTED");String description=(Objects.toString(failure.getString("business_desc"),"")+" "+Objects.toString(failure.getString("bank_message"),"")).trim();if(description.isBlank())description="微信配置被拒绝，请核对汇付处理说明";result.put("description",description.substring(0,Math.min(2048,description.length())));
+                service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='FAILED',last_error_code='WX_CONFIG_REJECTED',result_cipher=?,lease_until=NULL WHERE id=?",service.crypto().encrypt(result.toJSONString(),"taskResult:"+source.getLongValue("id")),source.getLongValue("id"));
+                service.repository().jdbc().update("UPDATE t_mch_applyment SET last_error_code='WX_CONFIG_REJECTED' WHERE id=?",id);
+            } else service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='QUEUED',next_run_at=TIMESTAMPADD(SECOND,60,CURRENT_TIMESTAMP(3)),last_error_code='WX_CONFIG_NOT_CONFIRMED',lease_until=NULL WHERE id=?",query.getLongValue("id"));
+        }
+        return verified;
     }
     public static String safeCode(String value) { return value != null && value.matches("[a-zA-Z0-9_-]{1,32}") ? value : "CHANNEL_REJECTED"; }
 }

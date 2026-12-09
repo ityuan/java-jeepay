@@ -32,7 +32,7 @@ public class HuifupayApplymentWorker {
         // 外部提交租约过期后不重发开户/开通，先进入未知状态核验原请求。
         for (JSONObject task : service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE state='RUNNING' AND lease_until<CURRENT_TIMESTAMP(3) LIMIT 20")) {
             String type=task.getString("taskType");
-            if (Set.of("SUBMIT","OPEN","REALNAME_APPLY").contains(type)) {
+            if (Set.of("SUBMIT","OPEN","REALNAME_APPLY","WX_CONFIG").contains(type)) {
                 int changed=service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='UNKNOWN',last_error_code='LEASE_EXPIRED' WHERE id=? AND state='RUNNING' AND lease_until<CURRENT_TIMESTAMP(3)",task.getLongValue("id"));
                 if(changed==1) unknown(task,"LEASE_EXPIRED");
             } else service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='QUEUED',lease_owner=NULL WHERE id=? AND state='RUNNING' AND lease_until<CURRENT_TIMESTAMP(3)",task.getLongValue("id"));
@@ -46,7 +46,7 @@ public class HuifupayApplymentWorker {
                 service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='SUCCESS',lease_until=NULL WHERE id=? AND lease_owner=? AND state='RUNNING'",id,owner);
             } catch(Exception ex) {
                 String type=task.getString("taskType");
-                boolean unknown=Set.of("SUBMIT","OPEN","REALNAME_APPLY").contains(type);
+                boolean unknown=Set.of("SUBMIT","OPEN","REALNAME_APPLY","WX_CONFIG").contains(type);
                 String error=ApplymentFailureDiagnostics.code(ex);
                 log.warn("Huifu applyment task failed taskId={} taskType={} stage={} failureClass={} code={}", id, type, attempt.stage, ex.getClass().getSimpleName(), error);
                 if (ex instanceof HuifupayResponseException response) {
@@ -69,6 +69,7 @@ public class HuifupayApplymentWorker {
     private JSONObject payload(JSONObject task) { return JSON.parseObject(service.crypto().decrypt(task.getString("requestCipher"),"task:"+task.getLongValue("id"))); }
     private void unknown(JSONObject task,String code) {
         if ("REALNAME_APPLY".equals(task.getString("taskType"))) { realNames.failed(task,code); return; }
+        if("WX_CONFIG".equals(task.getString("taskType")))return;
         String column="OPEN".equals(task.getString("taskType"))?"busi_state":"basic_state";
         service.repository().jdbc().update("UPDATE t_mch_applyment SET "+column+"='UNKNOWN',last_error_code=?,version=version+1 WHERE id=? AND current_revision=? AND "+column+" IN ('QUEUED','REVIEWING')",code,task.getLongValue("applymentId"),task.getIntValue("revisionNo"));
     }
@@ -80,6 +81,7 @@ public class HuifupayApplymentWorker {
     private void execute(JSONObject task, Attempt attempt) throws Exception {
         JSONObject row=service.internal(task.getLongValue("applymentId"));
         if(row==null||(!Set.of("MATERIAL","REALNAME_APPLY","REALNAME_QUERY").contains(task.getString("taskType"))&&row.getIntValue("currentRevision")!=task.getIntValue("revisionNo")))return;
+        service.requireOriginal(row);
         String type=task.getString("taskType");
         if (Set.of("REALNAME_APPLY","REALNAME_QUERY").contains(type)) {
             JSONObject ctx=realNames.context(task), record=ctx.getJSONObject("record");
@@ -92,7 +94,26 @@ public class HuifupayApplymentWorker {
             realNames.complete(task,response);
             return;
         }
-        HuifupayIsvParams cfg=(Set.of("QUERY","RECOVER").contains(type)?service.queryConfig(row):service.isvConfig(row)).toJavaObject(HuifupayIsvParams.class); JSONObject data=request(task);
+        HuifupayIsvParams cfg=(Set.of("QUERY","RECOVER","WX_CONFIG_QUERY").contains(type)?service.queryConfig(row):service.isvConfig(row)).toJavaObject(HuifupayIsvParams.class); JSONObject data=request(task);
+        if("WX_CONFIG".equals(type)) {
+            if(!"OPENED".equals(row.getString("busiState")))throw new IllegalStateException("微信配置必须等待业务开通成功");
+            data.putAll(payload(task));data.put("huifu_id",row.getString("channelMchNo"));data.put("async_return_url",service.notificationUrl());
+            attempt.stage="CALL_WX_CONFIG";
+            results.wechatSubmitted(task,adapter.post(cfg,"/v2/merchant/busi/config",data));return;
+        }
+        if("WX_CONFIG_QUERY".equals(type)) {
+            JSONObject source=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=? AND applyment_id=? AND revision_no=? AND task_type='WX_CONFIG'",payload(task).getLongValue("sourceTaskId"),row.getLongValue("id"),row.getIntValue("currentRevision"));
+            if(source==null)throw new SecurityException("微信配置查询上下文不匹配");
+            JSONObject expected=payload(source);data.put("huifu_id",row.getString("channelMchNo"));
+            if(expected.containsKey("bank_channel_no"))data.put("bank_channel_no",expected.getString("bank_channel_no"));
+            attempt.stage="QUERY_WX_CONFIG";
+            if(results.wechatQueried(task,source,adapter.post(cfg,"/v2/merchant/busi/config/query",data))&&service.wechatConfigReady(service.internal(row.getLongValue("id")))) {
+                try { configs.syncWechatAppIds(row.getLongValue("id")); }
+                catch(Exception conflict) {service.repository().jdbc().update("UPDATE t_mch_applyment SET config_state='CONFLICT',last_error_code='WX_APP_SYNC_CONFLICT' WHERE id=?",row.getLongValue("id"));return;}
+                syncConfiguration(service.internal(row.getLongValue("id")));
+            }
+            return;
+        }
         if("MATERIAL".equals(type)) {
             long material=payload(task).getLongValue("materialId");
             JSONObject file=service.repository().one("SELECT * FROM t_mch_applyment_material WHERE id=? AND applyment_id=?",material,row.getLongValue("id"));
@@ -156,15 +177,24 @@ public class HuifupayApplymentWorker {
             attempt.stage="SAVE_QUERY_RESULT";
             results.queried(task,basic,business,merchant);
             JSONObject latest=service.internal(row.getLongValue("id"));
-            if("OPENED".equals(latest.getString("busiState"))&&"SIGNED".equals(latest.getString("signState"))&&!"SUCCESS".equals(latest.getString("configState"))) {
-                try {configs.sync(row.getLongValue("id"),new JSONObject(),new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));}
-                catch(Exception conflict) {service.repository().jdbc().update("UPDATE t_mch_applyment SET config_state='CONFLICT' WHERE id=?",row.getLongValue("id"));}
-            }
+            syncConfiguration(latest);
+        }
+    }
+    private void syncConfiguration(JSONObject row) {
+        if("OPENED".equals(row.getString("busiState"))&&"SIGNED".equals(row.getString("signState"))&&service.wechatConfigReady(row)&&!"SUCCESS".equals(row.getString("configState"))) {
+            try {configs.sync(row.getLongValue("id"),new JSONObject(),new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));}
+            catch(Exception failure) {JSONObject preview=configs.preview(row.getLongValue("id"),new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));service.repository().jdbc().update("UPDATE t_mch_applyment SET config_state=? WHERE id=?",preview.getBooleanValue("conflict")||failure.getMessage()!=null&&failure.getMessage().contains("AppID")?"CONFLICT":"FAILED",row.getLongValue("id"));}
         }
     }
     @Scheduled(fixedDelay=60000,initialDelay=30000)
     public void reconcile() {
-        for(JSONObject row:service.repository().rows("SELECT * FROM t_mch_applyment WHERE channel_mch_no IS NOT NULL AND basic_state<>'CLOSED' AND (basic_state IN ('REVIEWING','UNKNOWN') OR busi_state IN ('REVIEWING','UNKNOWN') OR (busi_state='OPENED' AND sign_state<>'SIGNED')) ORDER BY updated_at LIMIT 100")) {
+        for(JSONObject task:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG' AND state IN ('REVIEWING','UNKNOWN') ORDER BY id LIMIT 100")) {
+            JSONObject row=service.internal(task.getLongValue("applymentId"));
+            if(row!=null&&row.getIntValue("currentRevision")==task.getIntValue("revisionNo")) {
+                try {service.enqueueWechatQuery(row,task.getLongValue("id"));}catch(org.springframework.dao.DuplicateKeyException ignored) { }
+            }
+        }
+        for(JSONObject row:service.repository().rows("SELECT * FROM t_mch_applyment WHERE source_applyment_id IS NULL AND channel_mch_no IS NOT NULL AND basic_state<>'CLOSED' AND (basic_state IN ('REVIEWING','UNKNOWN') OR busi_state IN ('REVIEWING','UNKNOWN') OR (busi_state='OPENED' AND sign_state<>'SIGNED')) ORDER BY updated_at LIMIT 100")) {
             try {service.enqueue(row,"QUERY","query:"+row.getLongValue("id")+":"+System.currentTimeMillis()/30000,new JSONObject());}
             catch(org.springframework.dao.DuplicateKeyException ignored) { }
         }

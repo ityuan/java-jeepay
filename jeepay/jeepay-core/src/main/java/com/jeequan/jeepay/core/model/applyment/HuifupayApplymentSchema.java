@@ -14,7 +14,7 @@ public final class HuifupayApplymentSchema {
     public static final Set<String> OPERATOR_FIELDS = Set.of("settle_config", "cash_config", "elec_acct_config", "activated_products");
     private static final JSONObject SCHEMA;
     static {
-        try (var in = HuifupayApplymentSchema.class.getResourceAsStream("/applyment/huifupay-schema.json")) {
+        try (var in = HuifupayApplymentSchema.class.getResourceAsStream("/applyment/protocol/huifupay-merchant.json")) {
             SCHEMA = JSON.parseObject(new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8));
         } catch (Exception e) { throw new ExceptionInInitializerError(e); }
     }
@@ -26,7 +26,7 @@ public final class HuifupayApplymentSchema {
         return result;
     }
     public static JSONObject modification(JSONObject data) {
-        try (var in = HuifupayApplymentSchema.class.getResourceAsStream("/applyment/huifupay-modify-fields.json")) {
+        try (var in = HuifupayApplymentSchema.class.getResourceAsStream("/applyment/protocol/huifupay-modify-fields.json")) {
             JSONArray fields = JSON.parseArray(new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8));
             JSONObject result = new JSONObject(true);
             for (Object field : fields) if (data.containsKey(field.toString())) result.put(field.toString(), data.get(field.toString()));

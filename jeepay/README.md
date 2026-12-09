@@ -212,3 +212,11 @@ Jeepay 已提供 Java、Python SDK，以及 PHP 对接 Demo：
 ## 微信客服
 
 - 微信客服咨询：<https://work.weixin.qq.com/kfid/kfc6de0edce151ee062>
+
+### 本地后端一键管理
+
+在本目录运行 `./dev.sh start`、`./dev.sh status`、`./dev.sh stop`。源码或公共配置修改后使用 `./dev.sh restart --build`；可指定 `manager`、`merchant`、`payment` 单独启停。脚本管理本项目的 JAR 进程，不接管 IDE 进程或其他项目。
+
+需先准备 MySQL、Redis 与配置所需的 RocketMQ。脚本兼容 macOS 自带 Bash 3.2，自动选择有效的 Java 17+（含 ServBay JDK），默认使用现有 JAR，缺包时自动构建。构建要求所有本项目后端停止；日志和 PID 保存在被 Git 忽略的 `.dev/`，业务日志通过 `logging.path` 指向各自服务目录。停止先发送 SIGTERM，只有明确指定 `--force` 才会在超时后强制结束已核验进程。全部选定服务监听端口时 status 退出 0，否则退出 1；端口状态不等同于支付渠道可用。
+
+完整说明：`./dev.sh help`。隔离回归：`bash docs/script/test-dev.sh`（使用临时测试 JAR，不启动真实后端、不连接数据库或渠道）。

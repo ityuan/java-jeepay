@@ -21,9 +21,9 @@
             <!--            <jeepay-text-up :placeholder="'退款订单号'" :msg="searchData.refundOrderId" v-model:value="searchData.refundOrderId" />-->
             <!--            <jeepay-text-up :placeholder="'支付订单号'" :msg="searchData.payOrderId" v-model:value="searchData.payOrderId" />-->
             <!--            <jeepay-text-up :placeholder="'渠道支付订单号'" :msg="searchData.channelPayOrderNo" v-model:value="searchData.channelPayOrderNo" />-->
-            <jeepay-text-up :placeholder="'商户号'" v-model:value="vdata.searchData.mchNo" />
+            <IdentitySelect kind="merchant" v-model:value="vdata.searchData.mchNo" class="table-head-layout" :placeholder="'商户号'" />
             <jeepay-text-up :placeholder="'服务商号'" v-model:value="vdata.searchData.isvNo" />
-            <jeepay-text-up :placeholder="'应用AppId'" v-model:value="vdata.searchData.appId" />
+            <IdentitySelect kind="application" v-model:value="vdata.searchData.appId" :mch-no="vdata.searchData.mchNo" class="table-head-layout" :placeholder="'应用AppId'" />
             <a-select
               class="table-head-layout"
               v-model:value="vdata.searchData.state"
@@ -422,6 +422,7 @@
   </page-header-wrapper>
 </template>
 <script setup lang="ts">
+import IdentitySelect from '@shared/components/IdentitySelect/IdentitySelect.vue'
 import { API_URL_REFUND_ORDER_LIST, req } from '@/api/manage'
 import moment from 'moment'
 import { reactive, ref, getCurrentInstance } from 'vue'

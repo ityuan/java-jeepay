@@ -68,7 +68,7 @@ python3 shared/scripts/convert-huifupay-branches.py /path/to/银行支行编码.
 
 ## 汇付嵌套资料的字段化表单
 
-`data/huifupay-structured-fields.json` 保存官方嵌套字段的名称、标签、长度、提交必填/条件提示及对象/数组结构。2026-12-08 对照以下接口定义生成并核对：
+当前表单及嵌套字段读取支付接口发布 JSON 中的 `definition`；只为旧快照保留 `data/history/huifupay-structured-fields-20261208.json` 兼容数据。2026-12-08 对照以下接口定义生成并核对：
 
 - 用户指定的[企业 2022 契约](https://paas.huifu.com/navigator/ossApi/api_shjj_qyshjbxxrz.json)、[个人 2022 契约](https://paas.huifu.com/navigator/ossApi/api_shjj_grshjbxxrz.json)。
 - 本系统已有新版字段对应的[企业进件契约](https://paas.huifu.com/navigator/ossApi/api_shjj_qyshjbxxrz_kyc.json)、[个人进件契约](https://paas.huifu.com/navigator/ossApi/api_shjj_grshjbxxrz_kyc.json)。请求地址仍为 `/v2/merchant/basicdata/ent`、`/indv`。

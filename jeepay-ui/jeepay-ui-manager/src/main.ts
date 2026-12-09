@@ -1,5 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import request from '@/http/request'
+import { createIdentityLookup, identityLookupKey } from '@shared/utils/createIdentityLookup'
 
 // 引入 antd样式表， 否则没有message提示
 // import { message } from 'ant-design-vue';
@@ -27,6 +29,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css'
 const store = createPinia()
 
 const app = createApp(App)
+app.provide(identityLookupKey, createIdentityLookup(request))
 app.config.globalProperties.$access = function (entId) {
   let accessList = useUserStore().userInfo.entIdList
 

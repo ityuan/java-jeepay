@@ -1,0 +1,954 @@
+{
+  "WX": [
+    {
+      "name": "owner",
+      "label": "经营者/法人是否为受益人",
+      "required": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "Y"
+        },
+        {
+          "value": "N"
+        }
+      ]
+    },
+    {
+      "name": "identification_address",
+      "label": "法人证件居住地址",
+      "required": false,
+      "maxLength": 256,
+      "kind": "text"
+    },
+    {
+      "name": "ubo_info_list",
+      "label": "受益人信息",
+      "required": false,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "受益人信息",
+        "type": "array",
+        "fields": [
+          {
+            "name": "ubo_id_doc_type",
+            "label": "受益人证件类型",
+            "required": true,
+            "maxLength": 10,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_copy",
+            "label": "证件正面照片",
+            "required": true,
+            "maxLength": 64,
+            "kind": "material",
+            "fileType": "F03"
+          },
+          {
+            "name": "ubo_id_doc_copy_back",
+            "label": "证件反面照片",
+            "required": false,
+            "maxLength": 64,
+            "kind": "material",
+            "fileType": "F02"
+          },
+          {
+            "name": "ubo_id_doc_name",
+            "label": "受益人证件姓名",
+            "required": true,
+            "maxLength": 128,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_number",
+            "label": "受益人证件号码",
+            "required": true,
+            "maxLength": 128,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_address",
+            "label": "证件居住地址",
+            "required": true,
+            "maxLength": 256,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_period_begin",
+            "label": "证件有效期开始时间",
+            "required": true,
+            "maxLength": 20,
+            "kind": "date",
+            "valueFormat": "YYYYMMDD"
+          },
+          {
+            "name": "ubo_period_end",
+            "label": "证件有效期结束时间",
+            "required": true,
+            "maxLength": 20,
+            "kind": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "name",
+      "label": "联系人姓名",
+      "required": true,
+      "maxLength": 64,
+      "kind": "text"
+    },
+    {
+      "name": "mobile",
+      "label": "联系人手机号",
+      "required": true,
+      "maxLength": 11,
+      "kind": "text"
+    },
+    {
+      "name": "id_card_number",
+      "label": "联系人身份证号码",
+      "required": true,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "contact_type",
+      "label": "联系人类型",
+      "required": true,
+      "maxLength": 10,
+      "kind": "text",
+      "options": [
+        {
+          "value": "LEGAL"
+        },
+        {
+          "value": "SUPER"
+        }
+      ]
+    },
+    {
+      "name": "contact_id_doc_type",
+      "label": "联系人证件类型",
+      "required": false,
+      "maxLength": 10,
+      "kind": "text"
+    },
+    {
+      "name": "contact_period_begin",
+      "label": "联系人证件有效期开始时间",
+      "required": false,
+      "maxLength": 20,
+      "kind": "date",
+      "valueFormat": "YYYY-MM-DD"
+    },
+    {
+      "name": "contact_period_end",
+      "label": "联系人证件有效期结束时间",
+      "required": false,
+      "maxLength": 20,
+      "kind": "text"
+    },
+    {
+      "name": "cert_type",
+      "label": "证书类型",
+      "required": false,
+      "maxLength": 64,
+      "kind": "text",
+      "options": [
+        {
+          "value": "CERTIFICATE_TYPE_2388"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2389"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2394"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2395"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2396"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2399"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2400"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2520"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2521"
+        },
+        {
+          "value": "CERTIFICATE_TYPE_2522"
+        }
+      ]
+    },
+    {
+      "name": "cert_number",
+      "label": "证书编号",
+      "required": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "cert_copy",
+      "label": "证书照片",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F45"
+    },
+    {
+      "name": "micro_biz_type",
+      "label": "小微经营类型",
+      "required": false,
+      "maxLength": 32,
+      "kind": "text",
+      "options": [
+        {
+          "value": "MICRO_TYPE_STORE"
+        },
+        {
+          "value": "MICRO_TYPE_MOBILE"
+        },
+        {
+          "value": "MICRO_TYPE_ONLINE"
+        }
+      ]
+    },
+    {
+      "name": "store_name",
+      "label": "门店名称",
+      "required": false,
+      "maxLength": 32,
+      "kind": "text"
+    },
+    {
+      "name": "store_header_copy",
+      "label": "门店门头照片",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F22"
+    },
+    {
+      "name": "store_indoor_copy",
+      "label": "店内环境照片",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F24"
+    },
+    {
+      "name": "store_address_code",
+      "label": "门店省市编码",
+      "required": false,
+      "maxLength": 16,
+      "kind": "text"
+    },
+    {
+      "name": "store_address",
+      "label": "门店地址",
+      "required": false,
+      "maxLength": 128,
+      "kind": "text"
+    },
+    {
+      "name": "identification_front_copy",
+      "label": "身份证件人像面",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F03"
+    },
+    {
+      "name": "identification_back_copy",
+      "label": "身份证件国徽面",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F02"
+    },
+    {
+      "name": "company_prove_copy",
+      "label": "单位证明函照片",
+      "required": false,
+      "maxLength": 64,
+      "kind": "material",
+      "fileType": "F46"
+    },
+    {
+      "name": "finance_institution_flag",
+      "label": "是否金融机构",
+      "required": false,
+      "maxLength": 1,
+      "kind": "text",
+      "options": [
+        {
+          "value": "Y"
+        },
+        {
+          "value": "N"
+        }
+      ]
+    },
+    {
+      "name": "finance_type",
+      "label": "金融机构类型",
+      "required": false,
+      "maxLength": 128,
+      "kind": "text"
+    },
+    {
+      "name": "category_id",
+      "label": "特殊行业Id",
+      "required": false,
+      "maxLength": 3,
+      "kind": "text"
+    },
+    {
+      "name": "special_file_info_list",
+      "label": "文件列表",
+      "required": false,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "array",
+      "definition": {
+        "label": "文件列表",
+        "type": "array",
+        "fields": [
+          {
+            "name": "file_type",
+            "label": "文件类型",
+            "required": true,
+            "maxLength": 8,
+            "kind": "text",
+            "options": [
+              {
+                "value": "F28"
+              },
+              {
+                "value": "F29"
+              },
+              {
+                "value": "F33"
+              },
+              {
+                "value": "F241"
+              },
+              {
+                "value": "F242"
+              },
+              {
+                "value": "F227"
+              },
+              {
+                "value": "F236"
+              },
+              {
+                "value": "F237"
+              },
+              {
+                "value": "F238"
+              },
+              {
+                "value": "F239"
+              },
+              {
+                "value": "F240"
+              },
+              {
+                "value": "F150"
+              },
+              {
+                "value": "F151"
+              },
+              {
+                "value": "F152"
+              },
+              {
+                "value": "F153"
+              },
+              {
+                "value": "F154"
+              },
+              {
+                "value": "F155"
+              }
+            ]
+          },
+          {
+            "name": "file_id",
+            "label": "文件jfileID",
+            "required": true,
+            "maxLength": 64,
+            "kind": "material"
+          }
+        ]
+      }
+    }
+  ],
+  "ALI": [
+    {
+      "name": "auth_identity_info",
+      "label": "主体信息",
+      "required": false,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "主体信息",
+        "type": "object",
+        "fields": [
+          {
+            "name": "business_type",
+            "label": "主体类型",
+            "required": true,
+            "maxLength": 32,
+            "kind": "text",
+            "options": [
+              {
+                "value": "0"
+              },
+              {
+                "value": "1"
+              },
+              {
+                "value": "2"
+              },
+              {
+                "value": "3"
+              },
+              {
+                "value": "4"
+              },
+              {
+                "value": "5"
+              },
+              {
+                "value": "6"
+              },
+              {
+                "value": "7"
+              }
+            ]
+          },
+          {
+            "name": "finance_institution_flag",
+            "label": "是否金融机构",
+            "required": false,
+            "maxLength": 1,
+            "kind": "text",
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          },
+          {
+            "name": "financial_type",
+            "label": "金融机构类型",
+            "required": false,
+            "maxLength": 32,
+            "kind": "text"
+          },
+          {
+            "name": "finance_license_pics",
+            "label": "金融机构许可证图片",
+            "required": false,
+            "maxLength": 350,
+            "kind": "text"
+          },
+          {
+            "name": "certificate_type",
+            "label": "证照类型",
+            "required": false,
+            "maxLength": 32,
+            "kind": "text",
+            "options": [
+              {
+                "value": "BUSINESS_CERT"
+              },
+              {
+                "value": "REGISTER_CERT"
+              }
+            ]
+          },
+          {
+            "name": "certificate_info",
+            "label": "登记证书信息",
+            "required": false,
+            "maxLength": 8192,
+            "kind": "json",
+            "jsonType": "object",
+            "definition": {
+              "label": "登记证书信息",
+              "type": "object",
+              "fields": [
+                {
+                  "name": "cert_type",
+                  "label": "登记证书类型**证照类型为登记证书时(certificate_type=REGISTER_CERT)必填**。枚举：统一社会信用代码证书(CERTIFICATE_TYPE_2389)慈善组织公开募捐资格证书(CERTIFICATE_TYPE_2397)社会团体法人登记证书(CERTIFICATE_TYPE_2394)民办非企业单位登记证书(CERTIFICATE_TYPE_2395)基金会法人登记证书(CERTIFICATE_TYPE_2396)农民专业合作社法人营业执照(CERTIFICATE_TYPE_2398)宗教活动场所登记证(CERTIFICATE_TYPE_2399)其他证书/批文/证明(CERTIFICATE_TYPE_2400)示例值：CERTIFICATE_TYPE_2389",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text",
+                  "options": [
+                    {
+                      "value": "CERTIFICATE_TYPE_2389"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2397"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2394"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2395"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2396"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2398"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2399"
+                    },
+                    {
+                      "value": "CERTIFICATE_TYPE_2400"
+                    }
+                  ]
+                },
+                {
+                  "name": "cert_number",
+                  "label": "证照编号",
+                  "required": false,
+                  "maxLength": 64,
+                  "kind": "text"
+                },
+                {
+                  "name": "cert_copy",
+                  "label": "证照图片",
+                  "required": false,
+                  "maxLength": 128,
+                  "kind": "material",
+                  "fileTypeByField": {
+                    "name": "cert_type",
+                    "whenPresent": "F45",
+                    "otherwise": "F07"
+                  }
+                },
+                {
+                  "name": "cert_merchant_name",
+                  "label": "证照商户名称",
+                  "required": false,
+                  "maxLength": 64,
+                  "kind": "text"
+                },
+                {
+                  "name": "cert_legal_person",
+                  "label": "证照法人姓名",
+                  "required": false,
+                  "maxLength": 64,
+                  "kind": "text"
+                },
+                {
+                  "name": "cert_company_address",
+                  "label": "证照注册地址",
+                  "required": false,
+                  "maxLength": 128,
+                  "kind": "text"
+                },
+                {
+                  "name": "effect_time",
+                  "label": "证照生效时间",
+                  "required": false,
+                  "maxLength": 32,
+                  "kind": "date",
+                  "valueFormat": "YYYYMMDD"
+                },
+                {
+                  "name": "expire_time",
+                  "label": "证照过期时间",
+                  "required": false,
+                  "maxLength": 32,
+                  "kind": "text"
+                }
+              ]
+            }
+          },
+          {
+            "name": "company_prove_copy",
+            "label": "单位证明函照片",
+            "required": false,
+            "maxLength": 128,
+            "kind": "material",
+            "fileType": "F46"
+          },
+          {
+            "name": "support_credentials",
+            "label": "辅助证明材料信息",
+            "required": false,
+            "maxLength": 8192,
+            "kind": "json",
+            "jsonType": "object",
+            "definition": {
+              "label": "辅助证明材料信息",
+              "type": "object",
+              "fields": [
+                {
+                  "name": "micro_biz_type",
+                  "label": "小微经营类型",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text",
+                  "options": [
+                    {
+                      "value": "MICRO_TYPE_STORE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_MOBILE"
+                    },
+                    {
+                      "value": "MICRO_TYPE_ONLINE"
+                    }
+                  ]
+                },
+                {
+                  "name": "store_name",
+                  "label": "门店名称",
+                  "required": true,
+                  "maxLength": 64,
+                  "kind": "text"
+                },
+                {
+                  "name": "province_code",
+                  "label": "门店省市编码",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "province",
+                  "label": "门店省份",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "city_code",
+                  "label": "门店市行政区号",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "city",
+                  "label": "门店城市",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "district_code",
+                  "label": "门店街道区号",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "district",
+                  "label": "门店街道",
+                  "required": true,
+                  "maxLength": 32,
+                  "kind": "text"
+                },
+                {
+                  "name": "store_address",
+                  "label": "门店场所填写门店详细地址",
+                  "required": true,
+                  "maxLength": 128,
+                  "kind": "text"
+                },
+                {
+                  "name": "store_door_img",
+                  "label": "门店门头照信息或摊位照",
+                  "required": false,
+                  "maxLength": 128,
+                  "kind": "material",
+                  "fileType": "F22"
+                },
+                {
+                  "name": "store_inner_img",
+                  "label": "门店店内照片或者摊位照侧面",
+                  "required": false,
+                  "maxLength": 128,
+                  "kind": "material",
+                  "fileType": "F24"
+                }
+              ]
+            }
+          },
+          {
+            "name": "qualification_info_list",
+            "label": "经营许可证",
+            "required": false,
+            "maxLength": 8192,
+            "kind": "json",
+            "jsonType": "array",
+            "definition": {
+              "label": "经营许可证",
+              "type": "array",
+              "fields": [
+                {
+                  "name": "mcc_code",
+                  "label": "行业类目id",
+                  "required": true,
+                  "maxLength": 20,
+                  "kind": "text"
+                },
+                {
+                  "name": "image_list",
+                  "label": "行业经营许可证资质照片",
+                  "required": true,
+                  "maxLength": 400,
+                  "kind": "text"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "legal_person_info",
+      "label": "法人身份信息",
+      "required": false,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "法人身份信息",
+        "type": "object",
+        "fields": [
+          {
+            "name": "legal_type",
+            "label": "证件持有人类型",
+            "required": false,
+            "maxLength": 32,
+            "kind": "text",
+            "options": [
+              {
+                "value": "LEGAL"
+              },
+              {
+                "value": "SUPER"
+              }
+            ]
+          },
+          {
+            "name": "card_type",
+            "label": "证件类型",
+            "required": false,
+            "maxLength": 2,
+            "kind": "text",
+            "options": [
+              {
+                "value": "00"
+              },
+              {
+                "value": "01"
+              },
+              {
+                "value": "13"
+              },
+              {
+                "value": "14"
+              }
+            ]
+          },
+          {
+            "name": "person_name",
+            "label": "法人姓名",
+            "required": false,
+            "maxLength": 64,
+            "kind": "text"
+          },
+          {
+            "name": "card_no",
+            "label": "证件号码",
+            "required": false,
+            "maxLength": 64,
+            "kind": "text"
+          },
+          {
+            "name": "effect_time",
+            "label": "证件生效时间",
+            "required": false,
+            "maxLength": 32,
+            "kind": "date",
+            "valueFormat": "YYYYMMDD"
+          },
+          {
+            "name": "expire_time",
+            "label": "证件过期时间",
+            "required": false,
+            "maxLength": 32,
+            "kind": "text"
+          },
+          {
+            "name": "card_front_img",
+            "label": "证件人像面",
+            "required": false,
+            "maxLength": 128,
+            "kind": "material",
+            "fileType": "F03"
+          },
+          {
+            "name": "card_back_img",
+            "label": "证件国徽面",
+            "required": false,
+            "maxLength": 128,
+            "kind": "material",
+            "fileType": "F02"
+          },
+          {
+            "name": "auth_letter_img",
+            "label": "授权函照片",
+            "required": false,
+            "maxLength": 128,
+            "kind": "material",
+            "fileType": "F224"
+          },
+          {
+            "name": "is_benefit_person",
+            "label": "是否为受益人",
+            "required": false,
+            "maxLength": 1,
+            "kind": "text",
+            "options": [
+              {
+                "value": "Y"
+              },
+              {
+                "value": "N"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact_person_info",
+      "label": "联系人信息",
+      "required": true,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "联系人信息",
+        "type": "object",
+        "fields": [
+          {
+            "name": "name",
+            "label": "联系人姓名",
+            "required": false,
+            "maxLength": 64,
+            "kind": "text"
+          },
+          {
+            "name": "mobile",
+            "label": "联系人手机号",
+            "required": false,
+            "maxLength": 11,
+            "kind": "text"
+          },
+          {
+            "name": "id_card_number",
+            "label": "联系人身份证号码",
+            "required": true,
+            "maxLength": 32,
+            "kind": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ubo_info",
+      "label": "受益人信息",
+      "required": false,
+      "maxLength": 8192,
+      "kind": "json",
+      "jsonType": "object",
+      "definition": {
+        "label": "受益人信息",
+        "type": "object",
+        "fields": [
+          {
+            "name": "ubo_id_doc_name",
+            "label": "证件姓名",
+            "required": true,
+            "maxLength": 128,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_type",
+            "label": "证件类型",
+            "required": true,
+            "maxLength": 10,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_number",
+            "label": "证件号码",
+            "required": true,
+            "maxLength": 128,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_period_begin",
+            "label": "证件有效期开始时间",
+            "required": true,
+            "maxLength": 20,
+            "kind": "date",
+            "valueFormat": "YYYYMMDD"
+          },
+          {
+            "name": "ubo_period_end",
+            "label": "证件有效期结束时间",
+            "required": true,
+            "maxLength": 20,
+            "kind": "text"
+          },
+          {
+            "name": "ubo_id_doc_copy",
+            "label": "证件人像面",
+            "required": true,
+            "maxLength": 64,
+            "kind": "material",
+            "fileType": "F03"
+          },
+          {
+            "name": "ubo_id_doc_copy_back",
+            "label": "证件国徽面",
+            "required": false,
+            "maxLength": 64,
+            "kind": "material",
+            "fileType": "F02"
+          }
+        ]
+      }
+    }
+  ]
+}
