@@ -37,6 +37,7 @@ public class HuifupayApplymentWorker {
                 if(changed==1) unknown(task,"LEASE_EXPIRED");
             } else service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='QUEUED',lease_owner=NULL WHERE id=? AND state='RUNNING' AND lease_until<CURRENT_TIMESTAMP(3)",task.getLongValue("id"));
         }
+        for(JSONObject waiting:service.repository().rows("SELECT id FROM t_mch_applyment_task WHERE state='WAIT_MATERIAL' AND next_run_at<=CURRENT_TIMESTAMP(3) ORDER BY next_run_at,id LIMIT 100"))service.activateSubmission(waiting.getLongValue("id"));
         for (JSONObject task : service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE state='QUEUED' AND next_run_at<=CURRENT_TIMESTAMP(3) ORDER BY id LIMIT 5")) {
             String owner=UUID.randomUUID().toString(); long id=task.getLongValue("id");
             if(service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='RUNNING',lease_owner=?,lease_until=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 180 SECOND),attempts=attempts+1 WHERE id=? AND state='QUEUED'",owner,id)!=1)continue;
@@ -79,10 +80,20 @@ public class HuifupayApplymentWorker {
     private static final class Attempt { String stage = "LOAD_CONTEXT"; }
     void execute(JSONObject task) throws Exception { execute(task, new Attempt()); }
     private void execute(JSONObject task, Attempt attempt) throws Exception {
+        if("WAIT_MATERIAL".equals(task.getString("state"))) {
+            if(!service.activateSubmission(task.getLongValue("id")))return;
+            task=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",task.getLongValue("id"));
+        }
         JSONObject row=service.internal(task.getLongValue("applymentId"));
         if(row==null||(!Set.of("MATERIAL","REALNAME_APPLY","REALNAME_QUERY").contains(task.getString("taskType"))&&row.getIntValue("currentRevision")!=task.getIntValue("revisionNo")))return;
         service.requireOriginal(row);
         String type=task.getString("taskType");
+        if(Set.of("SUBMIT","OPEN").contains(type)&&(!"APPROVED".equals(row.getString("reviewState"))||row.getIntValue("reviewRevision")!=task.getIntValue("revisionNo"))) {
+            service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='CANCELED',last_error_code='PLATFORM_REVIEW_REQUIRED' WHERE id=?",task.getLongValue("id"));return;
+        }
+        if("MATERIAL".equals(type)&&!"APPROVED".equals(row.getString("basicState"))&&(!"APPROVED".equals(row.getString("reviewState"))||row.getIntValue("reviewRevision")!=row.getIntValue("currentRevision"))) {
+            service.repository().jdbc().update("UPDATE t_mch_applyment_task SET state='CANCELED',last_error_code='PLATFORM_REVIEW_REQUIRED' WHERE id=?",task.getLongValue("id"));return;
+        }
         if (Set.of("REALNAME_APPLY","REALNAME_QUERY").contains(type)) {
             JSONObject ctx=realNames.context(task), record=ctx.getJSONObject("record");
             boolean apply="REALNAME_APPLY".equals(type), wx="WX".equals(record.getString("channel"));

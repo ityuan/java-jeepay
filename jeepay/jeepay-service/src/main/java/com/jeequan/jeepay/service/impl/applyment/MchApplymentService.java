@@ -15,7 +15,7 @@ import java.util.*;
 /** 双端共用的进件编排。外部 HTTP 只由支付进程执行，数据库事务不等待上游。 */
 @Service
 public class MchApplymentService {
-    private static final String PUBLIC_COLUMNS = "id,applyment_no,mch_no,app_id,isv_no,if_code,merchant_type,source_applyment_id,basic_state,busi_state,sign_state,config_state,cache_state,channel_mch_no,basic_apply_no,busi_apply_no,current_revision,version,last_error_code,created_at,updated_at";
+    private static final String PUBLIC_COLUMNS = "id,applyment_no,mch_no,app_id,isv_no,if_code,merchant_type,source_applyment_id,review_state,review_action,review_revision,review_reason,reviewed_uid,reviewed_at,basic_state,busi_state,sign_state,config_state,cache_state,channel_mch_no,basic_apply_no,busi_apply_no,current_revision,version,last_error_code,created_at,updated_at";
     private final ApplymentRepository repo;
     private final ApplymentCrypto crypto;
     private final SysConfigService systemConfig;
@@ -45,7 +45,7 @@ public class MchApplymentService {
     public JSONObject list(ApplymentActor actor,int page,JSONObject filters) {
         List<Object> args=new ArrayList<>();List<String> conditions=new ArrayList<>();
         if(!actor.manager()){conditions.add("a.mch_no=?");args.add(actor.mchNo());}
-        for(String key:List.of("appId","mchNo","isvNo","ifCode","basicState","busiState","configState")) {
+        for(String key:List.of("appId","mchNo","isvNo","ifCode","reviewState","basicState","busiState","configState")) {
             String value=filters.getString(key);if(value!=null&&!value.isBlank()){String column=key.replaceAll("([a-z])([A-Z])","$1_$2").toLowerCase();conditions.add((Set.of("basicState","busiState").contains(key)?"COALESCE(source."+column+",a."+column+")":"a."+column)+"=?");args.add(value);}
         }
         for(String key:List.of("applymentNo","mchName")){String value=filters.getString(key);if(value!=null&&!value.isBlank()){conditions.add((key.equals("mchName")?"m.mch_name":"a.applyment_no")+" LIKE ?");args.add("%"+value.substring(0,Math.min(64,value.length()))+"%");}}
@@ -119,7 +119,9 @@ public class MchApplymentService {
         JSONObject names=repo.one("SELECT m.mch_name,app.app_name,d.if_name FROM t_mch_info m LEFT JOIN t_mch_app app ON app.app_id=? LEFT JOIN t_pay_interface_define d ON d.if_code=? WHERE m.mch_no=?",row.getString("appId"),row.getString("ifCode"),row.getString("mchNo"));if(names!=null)result.putAll(names);
         result.put("wxConfigState",wechatConfigState(row));
         result.put("autoOpenBusiness", row.get("sourceApplymentId")==null && snapshot(row).getBooleanValue("autoOpenBusiness"));
-        result.put("logs", repo.rows("SELECT event_type,summary,operator_sys_type,created_at FROM t_mch_applyment_log WHERE applyment_id=? ORDER BY id DESC LIMIT 100", id));
+        List<JSONObject> logs=repo.rows("SELECT id,event_type,summary,operator_sys_type,created_at,details_cipher FROM t_mch_applyment_log WHERE applyment_id=? ORDER BY id DESC LIMIT 100",id);
+        for(JSONObject entry:logs){String cipher=entry.getString("detailsCipher");entry.remove("detailsCipher");if(cipher!=null)entry.put("review",JSON.parseObject(crypto.decrypt(cipher,"reviewLog:"+entry.getLongValue("id"))));}
+        result.put("logs",logs);
         result.put("materials", repo.rows("SELECT id,file_type,media_type,size_bytes,state FROM t_mch_applyment_material WHERE applyment_id=? ORDER BY id", id));
         result.put("tasks", repo.rows("SELECT id,task_type,state,attempts,last_error_code,created_at FROM t_mch_applyment_task WHERE applyment_id=? ORDER BY id DESC LIMIT 20", id));
         if(row.get("sourceApplymentId")!=null) {
@@ -138,6 +140,8 @@ public class MchApplymentService {
     }
     public List<String> blockers(JSONObject row) {
         List<String> items = new ArrayList<>();
+        if("PENDING".equals(row.getString("reviewState")))items.add("平台审核中，尚未向汇付提交本次资料");
+        if("REJECTED".equals(row.getString("reviewState")))items.add("平台审核已驳回，请按原因修改后重新送审");
         if (!"APPROVED".equals(row.getString("basicState"))) items.add("开户尚未审核通过");
         if(row.containsKey("wxConfigState") && !Set.of("NOT_REQUIRED","SUCCESS").contains(row.getString("wxConfigState")))items.add("微信商户配置尚未核验成功");
         if (!"OPENED".equals(row.getString("busiState"))) items.add("支付业务开通结果尚未确认");
@@ -150,10 +154,21 @@ public class MchApplymentService {
         JSONObject row = owned(id, actor, false);requireOriginal(row);
         JSONObject data = snapshot(row);
         if (!actor.manager()) {
-            data.remove("business");
-            data.remove("autoOpenBusiness");
-            data.remove("wxMerchantConfig"); data.remove("wxConfigBefore");
+            data.put("business",HuifupayMerchantBusiness.editable(data.getJSONObject("business")));
+            data.remove("wxConfigBefore");
             for (String field : HuifupayApplymentSchema.OPERATOR_FIELDS) data.getJSONObject("basic").remove(field);
+        }
+        if(actor.manager()&&"PENDING".equals(row.getString("reviewState"))) {
+            JSONObject configured=repo.one("SELECT if_params FROM t_pay_interface_config WHERE info_type=1 AND info_id=? AND if_code=?",row.getString("isvNo"),row.getString("ifCode"));
+            JSONObject config=configured==null?new JSONObject():JSON.parseObject(configured.getString("ifParams")),business=data.getJSONObject("business");
+            if(config==null)config=new JSONObject();
+            for(String name:List.of("ali_conf_list","wx_conf_list"))if(business!=null&&business.containsKey(name)) {
+                String rate=config.getString("ali_conf_list".equals(name)?"applymentAliFeeRate":"applymentWxFeeRate");
+                if(rate==null||rate.isBlank())continue;
+                JSONArray entries=JSON.parseArray(business.getString(name));
+                for(Object item:entries){JSONObject entry=(JSONObject)item;if(entry.getString("fee_rate")==null||entry.getString("fee_rate").isBlank())entry.put("fee_rate",rate);}
+                business.put(name,entries.toJSONString());
+            }
         }
         log(id, "VIEW_FORM", "查看受控进件资料", actor);
         return data;
@@ -219,12 +234,12 @@ public class MchApplymentService {
         JSONObject basic = HuifupayApplymentSchema.normalize(type, request.getJSONObject("basic"), false);
         if (!actor.manager() && basic.keySet().stream().anyMatch(HuifupayApplymentSchema.OPERATOR_FIELDS::contains))
             throw new BizException("结算费用及额外产品开通配置需由运营确认");
-        JSONObject business = actor.manager() ? HuifupayApplymentSchema.normalize("BUSINESS", request.getJSONObject("business") == null ? new JSONObject() : request.getJSONObject("business"), false) : new JSONObject();
-        JSONObject wxConfig=actor.manager()&&request.containsKey("wxMerchantConfig")?HuifupayWechatConfig.normalize(request.getJSONObject("wxMerchantConfig")):null;
+        JSONObject business = HuifupayApplymentSchema.normalize("BUSINESS", request.getJSONObject("business") == null ? new JSONObject() : request.getJSONObject("business"), false);
+        JSONObject wxConfig=request.containsKey("wxMerchantConfig")?HuifupayWechatConfig.normalize(request.getJSONObject("wxMerchantConfig")):null;
         JSONObject wxBefore=null;
         JSONObject row;
         int revision = 1;
-        boolean autoOpen = actor.manager() && request.getBooleanValue("autoOpenBusiness");
+        boolean autoOpen = !actor.manager() || request.getBooleanValue("autoOpenBusiness");
         if (id == null) {
             JSONObject app = identity(request.getString("appId"), actor);
             // 按应用防重；与复用操作共用商户行锁，防止同一应用并发创建。
@@ -237,25 +252,25 @@ public class MchApplymentService {
             row = internal(id);
         } else {
             row = owned(id, actor, true); expectVersion(row, request); currentIdentity(row);
+            if("PENDING".equals(row.getString("reviewState")))throw new BizException("平台审核中，当前提交版本已锁定，请等待审核结果");
             if (!Objects.equals(row.getString("appId"), request.getString("appId")) || !Objects.equals(type, row.getString("merchantType"))) throw new BizException("提交后不能变更应用或主体类型");
             if (!Set.of("DRAFT", "REJECTED", "APPROVED").contains(row.getString("basicState")) || Set.of("QUEUED", "REVIEWING", "UNKNOWN", "OPENED").contains(row.getString("busiState")))
                 throw new BizException("当前申请不可编辑，请先查询办理结果");
             JSONObject previous = snapshot(row);
-            if (!actor.manager()) autoOpen = previous.getBooleanValue("autoOpenBusiness");
             if(wxConfig==null && previous.containsKey("wxMerchantConfig")) {wxConfig=previous.getJSONObject("wxMerchantConfig");wxBefore=previous.getJSONObject("wxConfigBefore");}
             if (!actor.manager()) for (String field : HuifupayApplymentSchema.OPERATOR_FIELDS)
                 if (previous.getJSONObject("basic").containsKey(field)) basic.put(field, previous.getJSONObject("basic").get(field));
             if ("APPROVED".equals(row.getString("basicState")) && !Objects.equals(previous.getJSONObject("basic"), basic)) throw new BizException("已通过的开户资料不能覆盖，请使用渠道资料变更流程");
-            if (!actor.manager()) business = previous.getJSONObject("business");
             revision = row.getIntValue("currentRevision") + 1;
-            repo.jdbc().update("UPDATE t_mch_applyment SET current_revision=?,version=version+1 WHERE id=?", revision, id);
+            repo.jdbc().update("UPDATE t_mch_applyment SET current_revision=?,review_state='DRAFT',review_action=NULL,review_revision=NULL,review_reason=NULL,reviewed_uid=NULL,reviewed_at=NULL,version=version+1 WHERE id=?", revision, id);
         }
+        if(!actor.manager()) business=HuifupayMerchantBusiness.prepare(business,isvConfig(row),false);
         JSONObject payload = new JSONObject(); payload.put("basic", basic); payload.put("business", business);
         payload.put("merchantType", type); payload.put("appId", row.getString("appId"));
         payload.put("autoOpenBusiness", autoOpen);
         if(wxConfig!=null) {
             payload.put("wxMerchantConfig",wxConfig);
-            if(actor.manager())wxBefore=currentWechatIds(row.getString("appId"));
+            wxBefore=currentWechatIds(row.getString("appId"));
             payload.put("wxConfigBefore",wxBefore);
         }
         repo.jdbc().update("INSERT INTO t_mch_applyment_revision (applyment_id,revision_no,schema_version,payload_cipher,payload_hash,schema_snapshot) VALUES (?,?,?,?,?,?)",
@@ -281,6 +296,7 @@ public class MchApplymentService {
         JSONObject row = owned(id, actor, true); expectVersion(row, command);
         if(Set.of("QUERY","RECOVER").contains(action))queryConfig(row);else {currentIdentity(row);isvConfig(row);}
         if ("CLOSE".equals(action)) {
+            if ("PENDING".equals(row.getString("reviewState"))) throw new BizException("平台审核中，不能关闭申请");
             if (!"DRAFT".equals(row.getString("basicState"))) throw new BizException("仅能关闭尚未提交的草稿，不能撤销上游开户");
             repo.jdbc().update("UPDATE t_mch_applyment SET basic_state='CLOSED',active_slot=NULL,version=version+1 WHERE id=?", id);
         } else if ("QUERY".equals(action)) {
@@ -292,19 +308,29 @@ public class MchApplymentService {
             JSONObject candidate = new JSONObject(); candidate.put("huifuId", command.getString("huifuId")); candidate.put("applyNo", command.getString("applyNo"));
             enqueue(row, "RECOVER", "recover:" + id + ":" + System.currentTimeMillis() / 30000, candidate);
         } else if ("SUBMIT".equals(action) || "OPEN".equals(action)) {
-            notificationUrl(); // 本地配置问题在调度前返回，避免被误判为上游提交未知。
             boolean open = "OPEN".equals(action);
-            if (open && !actor.manager()) throw new BizException("业务开通涉及渠道费用，请由运营确认后提交");
             if (open ? !"APPROVED".equals(row.getString("basicState")) || !Set.of("NOT_STARTED", "REJECTED").contains(row.getString("busiState")) : !Set.of("DRAFT", "REJECTED").contains(row.getString("basicState")))
                 throw new BizException("当前状态不允许提交；已发出的申请应先查询原结果");
+            if("PENDING".equals(row.getString("reviewState")))throw new BizException("本申请正在平台审核，请通过审核入口处理，不能重复提交");
             JSONObject frozen=snapshot(row);
+            if(!actor.manager()) {
+                // 商户只送平台审核；费率与上游回调配置不阻止送审，也不创建任何渠道任务。
+                HuifupayApplymentSchema.normalize(row.getString("merchantType"),frozen.getJSONObject("basic"),true);
+                HuifupayApplymentSchema.reviewBusiness(frozen.getJSONObject("business"));
+                HuifupayWechatConfig.validateScenes(frozen.getJSONObject("business"));HuifupayWechatConfig.plan(frozen,true);
+                validateStoredMaterials(id,frozen.getJSONObject("basic"));validateStoredMaterials(id,frozen.getJSONObject("business"));
+                repo.jdbc().update("UPDATE t_mch_applyment SET review_state='PENDING',review_action=?,review_revision=current_revision,review_reason=NULL,reviewed_uid=NULL,reviewed_at=NULL,version=version+1 WHERE id=?",action,id);
+                repo.jdbc().update("UPDATE t_mch_applyment_revision SET frozen_at=COALESCE(frozen_at,CURRENT_TIMESTAMP(3)) WHERE applyment_id=? AND revision_no=?",id,row.getIntValue("currentRevision"));
+                log(id,"REVIEW_SUBMIT",open?"业务开通资料已提交平台审核":"进件资料已提交平台审核",actor);
+                return detail(id,actor);
+            }
+            notificationUrl();
             HuifupayWechatConfig.validateScenes(frozen.getJSONObject("business"));
             HuifupayWechatConfig.plan(frozen,true);
             JSONObject data = HuifupayApplymentSchema.normalize(open ? "BUSINESS" : row.getString("merchantType"), snapshot(row).getJSONObject(open ? "business" : "basic"), true);
             if (!open && snapshot(row).getBooleanValue("autoOpenBusiness")) {
-                if (!actor.manager()) throw new BizException("本申请包含自动业务开通配置，请由具备业务开通权限的运营提交");
                 JSONObject business = HuifupayApplymentSchema.normalize("BUSINESS", snapshot(row).getJSONObject("business"), true);
-                resolveMaterials(id, business);
+                validateStoredMaterials(id, business);
             }
             String dedup = action + ":" + id + ":" + row.getIntValue("currentRevision");
             if (repo.one("SELECT id FROM t_mch_applyment_task WHERE dedup_key=?", dedup) != null) {
@@ -313,22 +339,56 @@ public class MchApplymentService {
                 // 明确失败的业务开通可重试同一资料；行锁和 version 阻止重复点击。
                 dedup += ":retry:" + row.getLongValue("version");
             }
-            resolveMaterials(id, data);
+            validateStoredMaterials(id, data);
             if (open && row.getString("busiApplyNo") != null) data.put("_modify", true);
-            enqueue(row, open ? "OPEN" : "SUBMIT", dedup, data);
+            repo.jdbc().update("UPDATE t_mch_applyment SET review_state='APPROVED',review_revision=current_revision,reviewed_uid=?,reviewed_at=CURRENT_TIMESTAMP(3) WHERE id=?",actor.userId(),id);
+            queueMaterials(row,frozen);
+            long submittedTask=enqueue(row, open ? "OPEN" : "SUBMIT", dedup, data);
+            repo.jdbc().update("UPDATE t_mch_applyment_task SET state='WAIT_MATERIAL' WHERE id=?",submittedTask);
             repo.jdbc().update("UPDATE t_mch_applyment_revision SET frozen_at=COALESCE(frozen_at,CURRENT_TIMESTAMP(3)) WHERE applyment_id=? AND revision_no=?", id, row.getIntValue("currentRevision"));
             repo.jdbc().update("UPDATE t_mch_applyment SET " + (open ? "busi_state" : "basic_state") + "='QUEUED'," + (open ? "busi_apply_no=NULL," : "basic_apply_no=NULL,") + "version=version+1,last_error_code=NULL WHERE id=?", id);
         } else throw new BizException("不支持的进件操作");
         log(id, action, "操作已受理", actor);
         return detail(id, actor);
     }
+    /** 平台审核只处理当前送审版本，任何过期审核、跨端调用都会失败。 */
+    @Transactional(rollbackFor=Exception.class)
+    public JSONObject review(long id,JSONObject command,ApplymentActor actor) {
+        if(!actor.manager())throw new BizException("仅运营可审核进件");
+        JSONObject row=owned(id,actor,true);requireOriginal(row);expectVersion(row,command);
+        if(!"PENDING".equals(row.getString("reviewState"))||row.getIntValue("reviewRevision")!=row.getIntValue("currentRevision"))throw new BizException("当前没有可审核的提交版本");
+        String decision=command.getString("decision"),reason=command.getString("reason");
+        if(reason!=null)reason=reason.trim();
+        if(reason!=null&&reason.length()>1000)throw new BizException("审核说明最多1000字");
+        if("REJECT".equals(decision)) {
+            if(reason==null||reason.isBlank())throw new BizException("请填写驳回原因");
+            repo.jdbc().update("UPDATE t_mch_applyment SET review_state='REJECTED',review_reason=?,reviewed_uid=?,reviewed_at=CURRENT_TIMESTAMP(3),version=version+1 WHERE id=?",reason,actor.userId(),id);
+            reviewLog(id,"REJECT",reason,row.getIntValue("currentRevision"),null,actor);return detail(id,actor);
+        }
+        if(!"APPROVE".equals(decision))throw new BizException("请选择有效的审核决定");
+        currentIdentity(row);isvConfig(row);
+        JSONObject payload=snapshot(row);
+        JSONObject business=command.containsKey("business")?command.getJSONObject("business"):payload.getJSONObject("business");
+        payload.put("business",HuifupayApplymentSchema.normalize("BUSINESS",business,true));
+        if(command.containsKey("wxMerchantConfig"))payload.put("wxMerchantConfig",HuifupayWechatConfig.normalize(command.getJSONObject("wxMerchantConfig")));
+        HuifupayWechatConfig.validateScenes(payload.getJSONObject("business"));HuifupayWechatConfig.plan(payload,true);
+        if(payload.containsKey("wxMerchantConfig"))payload.put("wxConfigBefore",currentWechatIds(row.getString("appId")));
+        int revision=row.getIntValue("currentRevision")+1;
+        JSONObject previous=repo.one("SELECT schema_version,schema_snapshot FROM t_mch_applyment_revision WHERE applyment_id=? AND revision_no=?",id,row.getIntValue("currentRevision"));
+        repo.jdbc().update("INSERT INTO t_mch_applyment_revision (applyment_id,revision_no,schema_version,schema_snapshot,payload_cipher,payload_hash,frozen_at) VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP(3))",id,revision,previous.getString("schemaVersion"),previous.getString("schemaSnapshot"),crypto.encrypt(payload.toJSONString(),revisionContext(id,revision)),ApplymentCrypto.digest(payload.toJSONString()));
+        repo.jdbc().update("UPDATE t_mch_applyment SET current_revision=?,review_revision=?,review_state='APPROVED',review_reason=?,reviewed_uid=?,reviewed_at=CURRENT_TIMESTAMP(3),version=version+1 WHERE id=?",revision,revision,reason,actor.userId(),id);
+        reviewLog(id,"APPROVE",reason,row.getIntValue("currentRevision"),revision,actor);
+        JSONObject next=new JSONObject();next.put("version",internal(id).getLongValue("version"));
+        return command(id,row.getString("reviewAction"),next,actor);
+    }
+
     public boolean autoOpenRequested(long id) {
         JSONObject row=internal(id);
         return row!=null && row.get("sourceApplymentId")==null && snapshot(row).getBooleanValue("autoOpenBusiness");
     }
     /** 调用方持有进件行锁，与可信开户结果在同一事务内提交。只自动开通首次业务。 */
     public void autoOpenAfterApproval(JSONObject row) {
-        if(row.get("sourceApplymentId")!=null || !"APPROVED".equals(row.getString("basicState"))
+        if(!"APPROVED".equals(row.getString("reviewState")) || row.getIntValue("reviewRevision")!=row.getIntValue("currentRevision") || row.get("sourceApplymentId")!=null || !"APPROVED".equals(row.getString("basicState"))
                 || !"NOT_STARTED".equals(row.getString("busiState")) || row.getString("channelMchNo")==null
                 || row.getString("channelMchNo").isBlank()) return;
         JSONObject payload=snapshot(row);
@@ -343,8 +403,10 @@ public class MchApplymentService {
         String dedup="OPEN:"+row.getLongValue("id")+":"+row.getIntValue("currentRevision");
         if(repo.one("SELECT id FROM t_mch_applyment_task WHERE dedup_key=?",dedup)!=null) return;
         JSONObject data=HuifupayApplymentSchema.normalize("BUSINESS",payload.getJSONObject("business"),true);
-        resolveMaterials(row.getLongValue("id"),data);
-        enqueue(row,"OPEN",dedup,data);
+        validateStoredMaterials(row.getLongValue("id"),data);
+        queueMaterials(row,payload);
+        long openedTask=enqueue(row,"OPEN",dedup,data);
+        repo.jdbc().update("UPDATE t_mch_applyment_task SET state='WAIT_MATERIAL' WHERE id=?",openedTask);
         repo.jdbc().update("UPDATE t_mch_applyment SET busi_state='QUEUED',last_error_code=NULL,version=version+1 WHERE id=?",row.getLongValue("id"));
         log(row.getLongValue("id"),"AUTO_OPEN","开户已确认通过，按提交时确认的配置自动申请业务开通",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));
     }
@@ -387,7 +449,66 @@ public class MchApplymentService {
         repo.jdbc().update("UPDATE t_mch_applyment_task SET request_cipher=? WHERE id=?", crypto.encrypt(data.toJSONString(), "task:" + task), task);
         return task;
     }
-    private void resolveMaterials(long id, JSONObject data) {
+    private Set<Long> storedReferences(long id,Object value) {
+        Set<Long> references=new LinkedHashSet<>();collectReferences(id,value,references);return references;
+    }
+    private void collectReferences(long id,Object value,Set<Long> references) {
+        if(value instanceof JSONObject object) {
+            for(String key:object.keySet()) {
+                Object child=object.get(key);
+                if(child!=null&&isMaterialField(key)&&!child.toString().matches("material:[0-9]+"))throw new BizException("请通过本申请上传材料："+key);
+                collectReferences(id,child,references);
+            }
+        } else if(value instanceof JSONArray array)for(Object child:array)collectReferences(id,child,references);
+        else if(value instanceof String text) {
+            if(text.startsWith("{")||text.startsWith("["))collectReferences(id,JSON.parse(text),references);
+            else if(text.matches("material:[0-9]+")) {
+                long material=Long.parseLong(text.substring(9));
+                JSONObject row=repo.one("SELECT id,state FROM t_mch_applyment_material WHERE id=? AND applyment_id=?",material,id);
+                if(row==null)throw new BizException("材料不存在或不属于当前申请");
+                if("FAILED".equals(row.getString("state")))throw new BizException("材料上传失败，请替换材料后重新提交审核");
+                references.add(material);
+            }
+        }
+    }
+    private void validateStoredMaterials(long id,JSONObject data) {storedReferences(id,data);}
+    private void queueMaterials(JSONObject row,JSONObject payload) {
+        long id=row.getLongValue("id");
+        for(long material:storedReferences(id,payload)) {
+            JSONObject record=repo.one("SELECT state FROM t_mch_applyment_material WHERE id=?",material);
+            if("SUCCESS".equals(record.getString("state")))continue;
+            JSONObject data=new JSONObject();data.put("materialId",material);
+            enqueue(row,"MATERIAL","material:"+material,data);
+            repo.jdbc().update("UPDATE t_mch_applyment_material SET state='QUEUED' WHERE id=?",material);
+        }
+    }
+    /** 审核后的开户/开通等待材料成功；等待和本地失败不能误判为渠道受理未知。 */
+    @Transactional(rollbackFor=Exception.class)
+    public boolean activateSubmission(long taskId) {
+        JSONObject initial=repo.one("SELECT applyment_id FROM t_mch_applyment_task WHERE id=?",taskId);if(initial==null)return false;
+        JSONObject row=repo.one("SELECT * FROM t_mch_applyment WHERE id=? FOR UPDATE",initial.getLongValue("applymentId"));
+        JSONObject task=repo.one("SELECT * FROM t_mch_applyment_task WHERE id=? FOR UPDATE",taskId);
+        if(!"WAIT_MATERIAL".equals(task.getString("state")))return "QUEUED".equals(task.getString("state"));
+        if(!"APPROVED".equals(row.getString("reviewState"))||row.getIntValue("reviewRevision")!=task.getIntValue("revisionNo")||row.getIntValue("currentRevision")!=task.getIntValue("revisionNo")) {
+            repo.jdbc().update("UPDATE t_mch_applyment_task SET state='CANCELED',last_error_code='REVIEW_VERSION_CHANGED' WHERE id=?",taskId);return false;
+        }
+        JSONObject data=JSON.parseObject(crypto.decrypt(task.getString("requestCipher"),"task:"+taskId));
+        try {
+            for(long material:storedReferences(row.getLongValue("id"),data)) {
+                if(!"SUCCESS".equals(repo.one("SELECT state FROM t_mch_applyment_material WHERE id=?",material).getString("state"))) {
+                    repo.jdbc().update("UPDATE t_mch_applyment_task SET next_run_at=TIMESTAMPADD(SECOND,5,CURRENT_TIMESTAMP(3)) WHERE id=?",taskId);return false;
+                }
+            }
+            resolveMaterials(row.getLongValue("id"),data);
+        }catch(BizException failure) {
+            repo.jdbc().update("UPDATE t_mch_applyment_task SET state='FAILED',last_error_code='LOCAL_MATERIAL_FAILED' WHERE id=?",taskId);
+            String column="OPEN".equals(task.getString("taskType"))?"busi_state":"basic_state";
+            repo.jdbc().update("UPDATE t_mch_applyment SET "+column+"='REJECTED',last_error_code='LOCAL_MATERIAL_FAILED',version=version+1 WHERE id=?",row.getLongValue("id"));
+            log(row.getLongValue("id"),"MATERIAL_BLOCKED","材料处理失败，尚未向渠道提交本次开户或业务开通",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));return false;
+        }
+        repo.jdbc().update("UPDATE t_mch_applyment_task SET request_cipher=?,state='QUEUED' WHERE id=?",crypto.encrypt(data.toJSONString(),"task:"+taskId),taskId);return true;
+    }
+    public void resolveMaterials(long id, JSONObject data) {
         // 顶层证照和 JSON 扩展材料都必须从本单上传记录解析，不接受外部材料编号。
         for (String key : new ArrayList<>(data.keySet())) {
             Object value = data.get(key);
@@ -400,7 +521,7 @@ public class MchApplymentService {
     private String materialReference(long id, String key, String ref) {
         if (!ref.matches("material:[0-9]+")) throw new BizException("请通过本申请上传材料：" + key);
         JSONObject material = repo.one("SELECT channel_file_id,state FROM t_mch_applyment_material WHERE id=? AND applyment_id=?", Long.parseLong(ref.substring(9)), id);
-        if (material == null || !"SUCCESS".equals(material.getString("state"))) throw new BizException("材料尚未上传至汇付，请稍后查询");
+        if (material == null || !"SUCCESS".equals(material.getString("state")) || material.getString("channelFileId")==null || material.getString("channelFileId").isBlank()) throw new BizException("材料尚未上传至汇付，请稍后查询");
         return material.getString("channelFileId");
     }
     public String realNameMaterial(long id, String ref) {
@@ -413,6 +534,9 @@ public class MchApplymentService {
         if (nested instanceof JSONObject object) for (String key : new ArrayList<>(object.keySet())) {
             Object value = object.get(key);
             if (value instanceof JSONObject || value instanceof JSONArray) resolveNestedMaterials(id, value);
+            else if(value instanceof String text && (text.startsWith("{")||text.startsWith("["))) {
+                Object child=JSON.parse(text);resolveNestedMaterials(id,child);object.put(key,JSON.toJSONString(child));
+            }
             else if (value != null && (isMaterialField(key) || value.toString().startsWith("material:"))) object.put(key, materialReference(id, key, value.toString()));
         }
         else if (nested instanceof JSONArray list) for (Object item : list) resolveNestedMaterials(id, item);
@@ -420,6 +544,7 @@ public class MchApplymentService {
     @Transactional(rollbackFor = Exception.class)
     public JSONObject material(long id, String fileType, byte[] bytes, String mediaType, ApplymentActor actor) {
         JSONObject row = owned(id, actor, true); requireOriginal(row); currentIdentity(row);
+        if("PENDING".equals(row.getString("reviewState")))throw new BizException("平台审核中，不能替换材料");
         if (repo.jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_material WHERE applyment_id=?", Long.class, id) >= 64)
             throw new BizException("本申请材料数量已达上限，请联系运营处理");
         if (!Set.of("DRAFT", "REJECTED", "APPROVED").contains(row.getString("basicState"))) throw new BizException("当前申请不允许上传资料");
@@ -428,7 +553,10 @@ public class MchApplymentService {
         long material = repo.insert("INSERT INTO t_mch_applyment_material (applyment_id,file_type,media_type,size_bytes,payload_cipher,file_hash) VALUES (?,?,?,?,?,?)", id, fileType, mediaType, bytes.length, "", ApplymentCrypto.digest(Base64.getEncoder().encodeToString(bytes)));
         repo.jdbc().update("UPDATE t_mch_applyment_material SET payload_cipher=? WHERE id=?", crypto.encrypt(Base64.getEncoder().encodeToString(bytes), "material:" + material), material);
         JSONObject payload = new JSONObject(); payload.put("materialId", material);
-        enqueue(row, "MATERIAL", "material:" + material, payload);
+        if("APPROVED".equals(row.getString("basicState"))) {
+            enqueue(row, "MATERIAL", "material:" + material, payload);
+            repo.jdbc().update("UPDATE t_mch_applyment_material SET state='QUEUED' WHERE id=?",material);
+        }
         log(id, "UPLOAD", "上传私有材料 " + fileType, actor);
         JSONObject result = new JSONObject(); result.put("id", material); result.put("value", "material:" + material); return result;
     }
@@ -437,6 +565,12 @@ public class MchApplymentService {
         JSONObject row = repo.one("SELECT * FROM t_mch_applyment_material WHERE id=? AND applyment_id=?", material, id);
         if (row == null) throw new BizException("材料不存在或无权访问");
         log(id, "VIEW_MATERIAL", "预览私有材料 " + material, actor); return row;
+    }
+    private void reviewLog(long id,String decision,String reason,int submitted,Integer confirmed,ApplymentActor actor) {
+        String summary="APPROVE".equals(decision)?"平台审核通过，已确认资料与费率":"平台审核驳回，请按原因补正";
+        long record=repo.insert("INSERT INTO t_mch_applyment_log (applyment_id,event_type,summary,operator_sys_type,operator_id) VALUES (?,?,?,?,?)",id,"REVIEW_"+decision,summary,actor.sysType(),actor.userId());
+        JSONObject data=new JSONObject();data.put("decision",decision);data.put("reason",reason);data.put("submittedRevision",submitted);data.put("confirmedRevision",confirmed);data.put("reviewerId",actor.userId());
+        repo.jdbc().update("UPDATE t_mch_applyment_log SET details_cipher=? WHERE id=?",crypto.encrypt(data.toJSONString(),"reviewLog:"+record),record);
     }
     public void log(long id, String type, String summary, ApplymentActor actor) {
         repo.jdbc().update("INSERT INTO t_mch_applyment_log (applyment_id,event_type,summary,operator_sys_type,operator_id) VALUES (?,?,?,?,?)", id, type, summary, actor.sysType(), actor.userId());

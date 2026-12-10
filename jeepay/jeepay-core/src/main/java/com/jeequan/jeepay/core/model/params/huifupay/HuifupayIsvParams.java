@@ -15,6 +15,9 @@ public class HuifupayIsvParams extends IsvParams {
     @ToString.Exclude private String privateKey;
     @ToString.Exclude private String huifuPublicKey;
     private String gatewayUrl;
+    /** 商户自助进件的渠道开通费率，百分比；区别于平台支付通道费率。 */
+    private String applymentAliFeeRate;
+    private String applymentWxFeeRate;
 
     @Override
     public String deSenData() {

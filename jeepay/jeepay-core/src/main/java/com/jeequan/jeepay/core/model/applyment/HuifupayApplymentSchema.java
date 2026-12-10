@@ -34,6 +34,11 @@ public final class HuifupayApplymentSchema {
         } catch (Exception e) { throw new BizException("渠道资料变更字段定义不可用"); }
     }
     public static JSONObject normalize(String type, JSONObject data, boolean submitting) {
+        return normalize(type,data,submitting,true);
+    }
+    /** 平台送审校验资料完整性，渠道费率由运营审核时确认。 */
+    public static JSONObject reviewBusiness(JSONObject data) {return normalize("BUSINESS",data,true,false);}
+    private static JSONObject normalize(String type, JSONObject data, boolean submitting, boolean requireFees) {
         JSONArray fields = SCHEMA.getJSONArray(type);
         if (fields == null || data == null) throw new BizException("请选择企业/个体工商户或个人商户类型");
         JSONObject result = new JSONObject(true);
@@ -83,8 +88,8 @@ public final class HuifupayApplymentSchema {
             if (!result.getString("contact_mobile_no").matches("1\\d{10}") || !result.getString("contact_email").matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
                 throw new BizException("请检查联系人手机号和邮箱");
         } else {
-            normalizeChannelConfigs(result, "ali_conf_list", "al_real_name_info", "支付宝");
-            normalizeChannelConfigs(result, "wx_conf_list", "wx_real_name_info", "微信");
+            normalizeChannelConfigs(result, "ali_conf_list", "al_real_name_info", "支付宝",requireFees);
+            normalizeChannelConfigs(result, "wx_conf_list", "wx_real_name_info", "微信",requireFees);
             require(result, "agreement_info");
             JSONObject agreement = JSON.parseObject(result.getString("agreement_info"));
             if (!Set.of("0", "1", "3").contains(agreement.getString("agreement_type"))) throw new BizException("请填写协议类型");
@@ -94,13 +99,13 @@ public final class HuifupayApplymentSchema {
         return result;
     }
     /** 只清理提交副本，草稿保留原值及暂不使用的实名资料。 */
-    private static void normalizeChannelConfigs(JSONObject data, String name, String realNameField, String label) {
+    private static void normalizeChannelConfigs(JSONObject data, String name, String realNameField, String label, boolean requireFees) {
         if (!data.containsKey(name)) return;
         JSONArray entries = JSON.parseArray(data.getString(name));
         for (int i = 0; i < entries.size(); i++) {
             String location = label + "配置第" + (i + 1) + "项：";
             if (!(entries.get(i) instanceof JSONObject entry)) throw new BizException(location + "必须是 JSON 对象");
-            normalizeFee(entry, "fee_rate", false, location + "手续费");
+            if(requireFees || entry.containsKey("fee_rate")) normalizeFee(entry, "fee_rate", false, location + "手续费");
             normalizeFee(entry, "fee_min_amt", true, location + "最低收取手续费");
             String check = entry.getString("is_check_real_name");
             if (check == null || check.isBlank() || "N".equals(check)) {
@@ -146,6 +151,13 @@ public final class HuifupayApplymentSchema {
     }
     public static void require(JSONObject data, String... names) {
         for (String name : names) if (data == null || data.getString(name) == null || data.getString(name).isBlank())
-            throw new BizException("缺少必填信息：" + name);
+            throw new BizException("缺少必填信息：" + fieldLabel(name));
+    }
+    private static String fieldLabel(String name) {
+        for(String type:List.of("ENT","INDV","BUSINESS")) {
+            JSONArray fields=SCHEMA.getJSONArray(type);
+            for(int i=0;i<fields.size();i++)if(name.equals(fields.getJSONObject(i).getString("name")))return fields.getJSONObject(i).getString("label");
+        }
+        return name;
     }
 }

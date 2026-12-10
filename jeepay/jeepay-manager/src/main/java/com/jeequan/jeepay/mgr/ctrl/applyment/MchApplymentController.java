@@ -2,6 +2,7 @@ package com.jeequan.jeepay.mgr.ctrl.applyment;
 
 import com.alibaba.fastjson.JSONObject;
 import com.jeequan.jeepay.mgr.ctrl.CommonCtrl;
+import com.jeequan.jeepay.mgr.service.ApplymentReviewAccess;
 import com.jeequan.jeepay.core.model.ApiRes;
 import com.jeequan.jeepay.core.model.applyment.*;
 import com.jeequan.jeepay.service.impl.applyment.*;
@@ -18,6 +19,7 @@ public class MchApplymentController extends CommonCtrl {
     private final MchApplymentService service;
     private final ApplymentConfigService configs;
     private final ApplymentRealNameService realNames;
+    @org.springframework.beans.factory.annotation.Autowired private ApplymentReviewAccess reviewAccess;
     public MchApplymentController(MchApplymentService service, ApplymentConfigService configs, ApplymentRealNameService realNames) {this.service=service;this.configs=configs;this.realNames=realNames;}
     private ApplymentActor actor() {
         var user=getCurrentUser().getSysUser();
@@ -27,11 +29,17 @@ public class MchApplymentController extends CommonCtrl {
     @GetMapping
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_LIST')")
     public ApiRes list(@RequestParam(defaultValue="1") int pageNumber,@RequestParam Map<String,String> filters) {return ApiRes.ok(service.list(actor(),pageNumber,new JSONObject(new java.util.HashMap<String,Object>(filters))));}
+    @GetMapping("/reviewAccess")
+    @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_VIEW') or @applymentReviewAccess.allowed()")
+    public ResponseEntity<ApiRes> reviewAccess() {
+        JSONObject result=new JSONObject();result.put("canReview",reviewAccess.allowed());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiRes.ok(result));
+    }
     @GetMapping("/availableApps")
     @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
     public ApiRes apps(@RequestParam(defaultValue="") String search) {return ApiRes.ok(service.apps(actor(),search));}
     @GetMapping("/schema")
-    @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD','ENT_MCH_APPLYMENT_EDIT')")
+    @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD','ENT_MCH_APPLYMENT_EDIT') or @applymentReviewAccess.allowed()")
     public ApiRes schema(@RequestParam(defaultValue="huifupay") String ifCode,@RequestParam(required=false) Long id) {return ApiRes.ok(service.schema(ifCode,id,actor()));}
     @GetMapping("/definitions")
     @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
@@ -40,10 +48,10 @@ public class MchApplymentController extends CommonCtrl {
     @PreAuthorize("hasAnyAuthority('ENT_MCH_APPLYMENT_LIST','ENT_MCH_APPLYMENT_ADD')")
     public ApiRes channels(@RequestParam String appId) {return ApiRes.ok(service.channels(appId,actor()));}
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_VIEW')")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_VIEW') or @applymentReviewAccess.allowed()")
     public ApiRes detail(@PathVariable long id) {return ApiRes.ok(service.detail(id,actor()));}
     @GetMapping("/{id}/form")
-    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_EDIT')")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_EDIT') or @applymentReviewAccess.allowed()")
     public ApiRes form(@PathVariable long id) {return ApiRes.ok(service.form(id,actor()));}
     @GetMapping("/{id}/channelMessages")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_EDIT')")
@@ -74,12 +82,15 @@ public class MchApplymentController extends CommonCtrl {
         return ApiRes.ok(service.material(id,fileType,bytes,ApplymentImages.mediaType(bytes),actor()));
     }
     @GetMapping("/{id}/materials/{materialId}/preview")
-    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_MATERIAL')")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_MATERIAL') or @applymentReviewAccess.allowed()")
     public ResponseEntity<byte[]> material(@PathVariable long id,@PathVariable long materialId) {
         JSONObject row=service.readMaterial(id,materialId,actor());
         byte[] bytes=Base64.getDecoder().decode(service.crypto().decrypt(row.getString("payloadCipher"),"material:"+materialId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff").contentType(MediaType.parseMediaType(row.getString("mediaType"))).body(bytes);
     }
+    @PostMapping("/{id}/review")
+    @PreAuthorize("@applymentReviewAccess.allowed()")
+    public ApiRes review(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.review(id,data,actor()));}
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SUBMIT') and (!@mchApplymentService.autoOpenRequested(#id) or hasAuthority('ENT_MCH_APPLYMENT_OPEN'))")
     public ApiRes submit(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.command(id,"SUBMIT",data,actor()));}

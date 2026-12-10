@@ -121,8 +121,12 @@ public final class ApplymentDefinition {
         JSONObject result=JSON.parseObject(schema.toJSONString());
         if(!manager) {
             for(String type:List.of("ENT","INDV"))result.getJSONArray(type).removeIf(f->HuifupayApplymentSchema.OPERATOR_FIELDS.contains(((JSONObject)f).getString("name")));
-            result.remove("BUSINESS");
-            result.remove("WX_MERCHANT");
+            result.getJSONArray("BUSINESS").removeIf(f -> !HuifupayMerchantBusiness.FIELDS.contains(((JSONObject)f).getString("name")));
+            for(Object item:result.getJSONArray("BUSINESS")) {
+                JSONObject field=(JSONObject)item;
+                if(Set.of("ali_conf_list","wx_conf_list").contains(field.getString("name")))
+                    field.getJSONObject("definition").getJSONArray("fields").removeIf(f -> HuifupayMerchantBusiness.CONTROLLED.contains(((JSONObject)f).getString("name")));
+            }
         }
         return result;
     }

@@ -773,6 +773,8 @@ CREATE TABLE t_mch_applyment (
  merchant_type VARCHAR(8) NOT NULL, channel_env VARCHAR(64) NOT NULL,
  active_slot TINYINT NULL DEFAULT 1, channel_mch_no VARCHAR(128) NULL,
  basic_apply_no VARCHAR(128) NULL, busi_apply_no VARCHAR(128) NULL,
+ review_state VARCHAR(32) NOT NULL DEFAULT 'DRAFT', review_action VARCHAR(16) NULL,
+ review_revision INT NULL, review_reason VARCHAR(1000) NULL, reviewed_uid BIGINT NULL, reviewed_at DATETIME(3) NULL,
  basic_state VARCHAR(32) NOT NULL DEFAULT 'DRAFT', busi_state VARCHAR(32) NOT NULL DEFAULT 'NOT_STARTED',
  sign_state VARCHAR(32) NOT NULL DEFAULT 'UNKNOWN', config_state VARCHAR(32) NOT NULL DEFAULT 'NOT_READY',
  cache_state VARCHAR(32) NOT NULL DEFAULT 'PENDING',
@@ -783,7 +785,7 @@ CREATE TABLE t_mch_applyment (
  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
  UNIQUE KEY uk_applyment_no (applyment_no),
  UNIQUE KEY uk_active_app (app_id,if_code,active_slot),
- KEY idx_applyment_source (source_applyment_id),
+ KEY idx_applyment_source (source_applyment_id), KEY idx_platform_review (review_state,updated_at),
  KEY idx_app (app_id,if_code), KEY idx_pending (basic_state,busi_state,updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='应用关联的商户进件主单';
 
@@ -797,7 +799,7 @@ CREATE TABLE t_mch_applyment_revision (
 
 CREATE TABLE t_mch_applyment_log (
  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, applyment_id BIGINT NOT NULL,
- event_type VARCHAR(32) NOT NULL, summary VARCHAR(256) NOT NULL,
+ event_type VARCHAR(32) NOT NULL, summary VARCHAR(256) NOT NULL, details_cipher LONGTEXT NULL,
  operator_sys_type VARCHAR(8) NOT NULL, operator_id BIGINT NULL,
  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), KEY idx_log (applyment_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='仅含脱敏摘要的进件审计';
@@ -806,7 +808,7 @@ CREATE TABLE t_mch_applyment_material (
  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, applyment_id BIGINT NOT NULL,
  file_type VARCHAR(16) NOT NULL, media_type VARCHAR(64) NOT NULL, size_bytes INT NOT NULL,
  payload_cipher LONGTEXT NOT NULL, file_hash CHAR(64) NOT NULL,
- channel_file_id VARCHAR(128) NULL, state VARCHAR(32) NOT NULL DEFAULT 'QUEUED',
+ channel_file_id VARCHAR(128) NULL, state VARCHAR(32) NOT NULL DEFAULT 'STORED',
  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), KEY idx_material (applyment_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私有加密图片及渠道材料编号';
 
@@ -922,6 +924,7 @@ INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_MATERIAL','进件：材料预览','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MGR',NOW(),NOW());
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_CLOSE','进件：关闭草稿','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MGR',NOW(),NOW());
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_OPEN','进件：提交业务开通','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MGR',NOW(),NOW());
+INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_REVIEW','进件：平台审核','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MGR',NOW(),NOW());
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_RECOVER','进件：核验超时申请','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MGR',NOW(),NOW());
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT','渠道进件','profile','/applyments','MchApplymentPage','ML',0,1,'ENT_MCH_CENTER',25,'MCH',NOW(),NOW());
 INSERT INTO t_sys_entitlement (ent_id,ent_name,menu_icon,menu_uri,component_name,ent_type,quick_jump,state,pid,ent_sort,sys_type,created_at,updated_at) VALUES ('ENT_MCH_APPLYMENT_LIST','进件：列表','profile','','','PB',0,1,'ENT_MCH_APPLYMENT',0,'MCH',NOW(),NOW());
@@ -953,7 +956,7 @@ INSERT INTO t_pay_interface_define
 VALUES ('huifupay', '汇付斗拱', 0, 1, 1,
 '[{"name":"sysId","desc":"汇付服务商系统号 sys_id","type":"text","verify":"required"},{"name":"productId","desc":"汇付分配的产品号 product_id","type":"text","verify":"required"},{"name":"privateKey","desc":"服务商 RSA 私钥（PKCS#8）","type":"textarea","verify":"required","star":"1"},{"name":"huifuPublicKey","desc":"汇付平台 RSA 公钥（X.509）","type":"textarea","verify":"required"},{"name":"gatewayUrl","desc":"网关地址（留空使用 https://api.huifu.com）","type":"text"}]',
 '[{"name":"huifuId","desc":"直属特约商户汇付 ID","type":"text","verify":"required"},{"name":"wxAppId","desc":"微信公众号 AppID（WX_JSAPI 必填）","type":"text"},{"name":"wxLiteAppId","desc":"微信小程序 AppID（WX_LITE 必填）","type":"text"},{"name":"terminalDeviceData","desc":"已备案终端信息 terminal_device_data（JSON 对象）","type":"textarea"}]',
-NULL, '[{"wayCode":"WX_JSAPI"},{"wayCode":"WX_LITE"},{"wayCode":"WX_BAR"},{"wayCode":"ALI_JSAPI"},{"wayCode":"ALI_QR"},{"wayCode":"ALI_BAR"}]', NULL, '#1677FF', 1, '汇付斗拱直属特约商户聚合支付',
+NULL, '[{"wayCode":"WX_JSAPI"},{"wayCode":"WX_LITE"},{"wayCode":"WX_BAR"},{"wayCode":"ALI_JSAPI"},{"wayCode":"ALI_QR"},{"wayCode":"ALI_BAR"}]', 'https://jeequan.oss-cn-beijing.aliyuncs.com/jeepay/img/dgpay.svg', '#1677FF', 1, '汇付斗拱直属特约商户聚合支付',
 1,
 _utf8mb4'{
   "ENT": [

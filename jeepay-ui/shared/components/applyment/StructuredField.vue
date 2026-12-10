@@ -9,20 +9,21 @@
         <div v-for="(entry, index) in keyedEntries" :key="entry.key">
           <a-divider orientation="left">第 {{ index + 1 }} 项</a-divider>
           <ApplymentFields :fields="displayFields(entry.value)" :model-value="entry.value" nested :required-only="requiredOnly" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => changeEntry(entry.key, value)" @error="value => emit('error', value)" />
-          <a-button type="link" danger @click="remove(index)">删除此项</a-button>
+          <a-button v-if="!readOnly" type="link" danger @click="remove(index)">删除此项</a-button>
         </div>
-        <a-button @click="add">新增一项</a-button>
+        <a-button v-if="!readOnly" @click="add">新增一项</a-button>
       </template>
       <ApplymentFields v-else :fields="displayFields(object)" :model-value="object" nested :required-only="requiredOnly" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="update" @error="value => emit('error', value)" />
     </a-collapse-panel>
   </a-collapse>
 </template>
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { requiredStructuredFields } from '../../utils/huifupayRequiredFields'
 import ApplymentFields from './ApplymentFields.vue'
 import { parseStructured, serializeStructured, type StructuredDefinition } from '../../utils/huifupayStructured'
 const props = defineProps<{ definition: StructuredDefinition; modelValue?: any; individual?: boolean; requiredOnly?: boolean; applicationId?: number; uploadMaterial: Function; loadMaterial?: Function; ensureApplication?: () => Promise<number> }>()
+const readOnly = inject('jeepayApplymentReadOnly', false)
 const emit = defineEmits(['update:modelValue', 'error'])
 const current = shallowRef<any>(props.definition.type === 'array' ? [] : {})
 const invalid = ref(false)

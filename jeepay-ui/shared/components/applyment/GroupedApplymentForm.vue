@@ -33,7 +33,7 @@ function updateDesktop() { desktop.value = Boolean(media?.matches) }
 onMounted(() => { if (typeof window !== 'undefined' && window.matchMedia) { media = window.matchMedia('(min-width: 768px)'); updateDesktop(); media.addEventListener('change', updateDesktop) } })
 onBeforeUnmount(() => media?.removeEventListener('change', updateDesktop))
 async function locate(message: string) {
-  const field = props.fields.find(field => message.includes(field.label))
+  const field = props.fields.find(field => message.includes(field.label) || message.includes(field.name))
   const businessField = props.businessFields?.find(field => message.includes(field.label) || message.includes(field.name))
   if (!field && !businessField && !(props.businessFields && (message.includes(businessGroup) || message.includes('微信商户配置')))) return
   const group = field ? field.group || '主体资料' : businessGroup

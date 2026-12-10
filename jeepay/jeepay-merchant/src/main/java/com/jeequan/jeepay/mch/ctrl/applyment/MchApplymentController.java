@@ -84,6 +84,9 @@ public class MchApplymentController extends CommonCtrl {
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SUBMIT')")
     public ApiRes submit(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.command(id,"SUBMIT",data,actor()));}
+    @PostMapping("/{id}/open")
+    @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_SUBMIT')")
+    public ApiRes open(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.command(id,"OPEN",data,actor()));}
     @PostMapping("/{id}/query")
     @PreAuthorize("hasAuthority('ENT_MCH_APPLYMENT_QUERY')")
     public ApiRes query(@PathVariable long id,@RequestBody JSONObject data) {return ApiRes.ok(service.command(id,"QUERY",data,actor()));}

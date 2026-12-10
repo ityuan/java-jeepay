@@ -6,7 +6,7 @@ export function requiredApplymentFields(fields: any[], model: Record<string, any
     if (!(field.required || field.condition || name === 'legal_cert_validity_type')) return false
     if (name === 'license_end_date' && model.license_validity_type === '1') return false
     if (name === 'legal_cert_end_date' && model.legal_cert_validity_type === '1') return false
-    if (name === 'reg_capital' && ['1', '5', '9'].includes(model.ent_type)) return false
+    if (name === 'reg_capital' && ['1', '5', '9'].includes(String(model.ent_type))) return false
     if (['detail_addr', 'store_header_pic', 'store_indoor_pic', 'store_cashier_desk_pic'].includes(name) && model.scene_type === 'ONLINE') return false
     if (name === 'reg_acct_pic' && type && type !== '0') return false
     if (['settle_card_front_pic', 'settle_cert_back_pic', 'settle_cert_front_pic'].includes(name) && type === '0') return false
@@ -14,7 +14,18 @@ export function requiredApplymentFields(fields: any[], model: Record<string, any
     if (name === 'material_card_info' && (type === '0' || model.ent_type === '5' || individual)) return false
     if (name === 'mer_icp' && !model.mer_url) return false
     return true
-  })
+  }).map(field => field.name === 'reg_capital' && !individual
+    ? { ...field, required: true }
+    : field)
+}
+/** 提交前校验当前可见必填项；保存草稿仍可缺项。 */
+export function validateBasicApplyment(fields: any[], model: Record<string, any>, individual = false) {
+  for (const field of requiredApplymentFields(fields, model, individual)) {
+    const value = model[field.name]
+    if (field.required && (value === undefined || value === null || String(value).trim() === '')) {
+      throw new Error(`请填写：${field.label}`)
+    }
+  }
 }
 function cardType(value: unknown) {
   try { return typeof value === 'string' ? JSON.parse(value)?.card_type : (value as any)?.card_type } catch { return undefined }

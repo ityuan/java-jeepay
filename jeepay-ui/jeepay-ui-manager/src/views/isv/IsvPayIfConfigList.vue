@@ -142,6 +142,14 @@
             </a-form-item>
           </a-col>
         </a-row>
+        <template v-if="vdata.saveObject.ifCode === 'huifupay'">
+          <a-divider orientation="left">商户自助进件默认费率</a-divider>
+          <a-typography-paragraph type="secondary">用于向汇付申请业务开通，单位为百分比，最多两位小数；与系统支付通道费率分别维护。商户不能修改，未填写时不能提交对应支付产品。</a-typography-paragraph>
+          <a-row :gutter="16">
+            <a-col :span="12"><a-form-item label="支付宝进件默认费率（%）" name="applymentAliFeeRate"><a-input v-model:value="vdata.ifParams.applymentAliFeeRate" placeholder="例如 0.60" /></a-form-item></a-col>
+            <a-col :span="12"><a-form-item label="微信进件默认费率（%）" name="applymentWxFeeRate"><a-input v-model:value="vdata.ifParams.applymentWxFeeRate" placeholder="例如 0.60" /></a-form-item></a-col>
+          </a-row>
+        </template>
       </a-form>
       <div class="drawer-btn-center">
         <a-button @click="onChildrenDrawerClose" :style="{ marginRight: '8px' }">取消</a-button>

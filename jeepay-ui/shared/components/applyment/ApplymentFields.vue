@@ -3,16 +3,16 @@
     <a-col v-for="field in fields" :key="field.name" :xs="24" :md="field.kind === 'json' ? 24 : 12">
       <a-form-item :data-applyment-field="field.name" :label="field.label + (field.required ? '（提交时必填）' : '')" :name="nested ? undefined : [section || 'basic', field.name]" :tooltip="field.description">
         <template v-if="field.kind === 'material'">
-          <a-input :value="modelValue[field.name]" readonly placeholder="请上传本申请的材料" />
+          <a-input v-if="!readOnly || !modelValue[field.name]" :value="modelValue[field.name]" readonly :placeholder="readOnly ? '未提供材料' : '请上传本申请的材料'" />
           <a-form-item-rest>
             <a-space style="margin-top: 8px" wrap>
-              <a-upload :show-upload-list="false" accept="image/jpeg,image/png,image/bmp" :before-upload="file => upload(field, file)">
+              <a-upload v-if="!readOnly" :show-upload-list="false" accept="image/jpeg,image/png,image/bmp" :before-upload="file => upload(field, file)">
                 <a-button :disabled="!applicationId && !ensureApplication" :loading="uploading[field.name]">{{ modelValue[field.name] ? '重新上传' : '上传材料' }}</a-button>
               </a-upload>
-              <a-typography-text v-if="!applicationId" type="secondary">选择图片后自动保存草稿并上传</a-typography-text>
+              <a-typography-text v-if="!readOnly && !applicationId" type="secondary">图片先保存到本系统，审核通过后上传渠道</a-typography-text>
             </a-space>
             <MaterialImage v-if="applicationId && modelValue[field.name] && loadMaterial" :application-id="applicationId" :reference="modelValue[field.name]" :label="field.label" :load-material="loadMaterial" />
-            <a-typography-paragraph v-if="modelValue[field.name]" type="secondary">材料已保存；系统将自动上传渠道，完成后可提交进件。</a-typography-paragraph>
+            <a-typography-paragraph v-if="!readOnly && modelValue[field.name]" type="secondary">材料已保存在本系统，可提交平台审核；审核通过后按办理流程上传渠道。</a-typography-paragraph>
           </a-form-item-rest>
         </template>
         <SettlementCard v-else-if="field.name === 'card_info' && !nested" :definition="field.definition" :required-only="requiredOnly" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @error="value => emit('error', value)" :model-value="modelValue[field.name]" :individual="individual" @update:model-value="value => change(field.name, value)" />
@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { inject, reactive } from 'vue'
 import { resolveMaterialFileType } from '../../utils/huifupayMaterials'
 import { getFieldEnumOptions, filterEnumOption } from '../../utils/huifupayEnums'
 import SettlementCard from './SettlementCard.vue'
@@ -56,6 +56,7 @@ import { areaKind, selectArea } from '../../utils/huifupayAreas'
 import MaterialImage from './MaterialImage.vue'
 import { huifupayMccOptions, filterHuifupayMcc } from '../../utils/huifupayOptions'
 const props = defineProps<{ fields: any[]; modelValue: Record<string, any>; applicationId?: number; individual?: boolean; section?: string; nested?: boolean; businessFlat?: boolean; basic?: Record<string, any>; requiredOnly?: boolean; uploadMaterial: Function; loadMaterial?: Function; ensureApplication?: () => Promise<number> }>()
+const readOnly = inject('jeepayApplymentReadOnly', false)
 const emit = defineEmits(['update:modelValue', 'uploaded', 'error'])
 const uploading = reactive<Record<string, boolean>>({})
 const options: Record<string, any[]> = {
@@ -69,6 +70,7 @@ function enumOptions(field: any) { return getFieldEnumOptions(field, props.model
 function change(name: string, value: any) { emit('update:modelValue', { ...props.modelValue, [name]: value }) }
 function jsonHint(name: string) { return '按渠道字段说明填写 JSON 对象或数组，提交前会校验格式' }
 async function upload(field: any, file: File) {
+  if (readOnly) return false
   if ((!props.applicationId && !props.ensureApplication) || uploading[field.name]) return false
   if (!file.size) { emit('error', '请选择非空图片'); return false }
   if (!/\.(jpe?g|png|bmp)$/i.test(file.name)) { emit('error', '仅支持 JPG/PNG/BMP 图片'); return false }

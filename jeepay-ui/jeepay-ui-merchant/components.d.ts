@@ -48,6 +48,7 @@ declare module 'vue' {
     ApplymentDefinitionEditor: typeof import('./../shared/components/applyment/ApplymentDefinitionEditor.vue')['default']
     ApplymentFields: typeof import('./../shared/components/applyment/ApplymentFields.vue')['default']
     ApplymentPage: typeof import('./../shared/components/applyment/ApplymentPage.vue')['default']
+    ApplymentReadOnlyForm: typeof import('./../shared/components/applyment/ApplymentReadOnlyForm.vue')['default']
     ARadio: typeof import('ant-design-vue/es')['Radio']
     ARadioGroup: typeof import('ant-design-vue/es')['RadioGroup']
     ARangePicker: typeof import('ant-design-vue/es')['RangePicker']

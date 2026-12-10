@@ -71,7 +71,7 @@ test('独立实名提示区分自动申请、审核通过与授权，按渠道�
 })
 test('实名面板只手动提交、使用独立 API 和版本，重复点击不会创建多个申请', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/RealNamePanel.vue'), 'utf8'))
-  const component = evaluate(compileScript(descriptor, { id: 'realname-panel-test' }).content, { vue: Vue, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRealName': huifupayRealName }).default
+  const component = evaluate(compileScript(descriptor, { id: 'realname-panel-test' }).content, { vue: Vue, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRealName': huifupayRealName }).default
   component.render = () => null
   const node = type => ({ type, children: [] })
   const renderer = Vue.createRenderer({ createElement: node, createText: node, createComment: node, setText() {}, setElementText() {}, patchProp() {}, insert(n, p) { p.children.push(n) }, remove() {}, parentNode: () => null, nextSibling: () => null })
@@ -317,7 +317,7 @@ test('进件公共 API 使用宿主登录请求，并拒绝把错误响应当作
 test('进件共享页面保持应用关联、版本及失败恢复，重复点击不重复调度', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/ApplymentPage.vue'), 'utf8'))
   const component = evaluate(compileScript(descriptor, { id: 'applyment-page-test' }).content, {
-    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields,
+    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields,
     '../JeepayTable/JeepayTable.vue': { render: () => null },
     '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
   }).default
@@ -351,7 +351,7 @@ test('进件共享页面保持应用关联、版本及失败恢复，重复点�
         await state.load(); assert.equal(calls[1], false); assert.equal(searches[1].pageNumber, 2)
         await state.resetSearch(); assert.equal(state.searchData.appId, ''); assert.equal(state.searchData.mchNo, ''); assert.equal(calls[2], true)
         await state.create(); assert.equal(state.form.appId, 'APP2'); assert.equal(state.wizardStep, state.channelStep); state.chooseChannel(state.channels[0]); await state.nextStep(); assert.equal(state.wizardStep, state.formStep); state.form.basic = { reg_name: '应清空的资料' }; state.appChanged(); assert.deepEqual(state.form.basic, {}); assert.equal(state.form.ifCode, ''); state.chooseChannel(state.channels[0] || { ifCode: 'huifupay', available: true }); state.schema = await api.schema()
-        await state.save(); assert.equal(saves[0].appId, 'APP2'); assert.equal(saves[0].schemaVersion, 'test-v1'); assert.equal(saves[0].autoOpenBusiness, manager)
+        await state.save(); assert.equal(saves[0].appId, 'APP2'); assert.equal(saves[0].schemaVersion, 'test-v1'); assert.equal(saves[0].autoOpenBusiness, true)
         const first = state.action('submit'); const second = state.action('submit')
         assert.equal(actions.length, 1); assert.deepEqual(actions[0], [9, 'submit', { version: 1 }])
         release({ id: 9, appId: 'APP2', version: 2, basicState: 'QUEUED' })
@@ -546,7 +546,7 @@ test('私有材料预览隔离旧请求，支持重试并释放临时图片 URL'
 test('新建进件直接选图：自动创建草稿、并发复用同一申请、创建失败可重试且保留资料', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/ApplymentPage.vue'), 'utf8'))
   const component = evaluate(compileScript(descriptor, { id: 'auto-draft-test' }).content, {
-    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
+    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
   }).default
   component.render = () => null
   const node = type => ({ type, children: [] })
@@ -600,6 +600,10 @@ test('无申请 ID 的图片选择在取得自动草稿后继续上传，成功�
     await state.upload({ name: 'license_pic', description: '文件类型：F07' }, { name: 'license.png', size: 128 })
     assert.deepEqual(events, ['draft', [7, 'F07']]); assert.equal(data.model.license_pic, 'material:9'); assert.equal(data.model.reg_name, '商户'); assert.deepEqual(errors, [])
   } finally { app.unmount() }
+  const readonly = renderer.createApp(component, { fields: [], modelValue: { license_pic: 'material:9' }, applicationId: 7, uploadMaterial: async () => { throw new Error('只读不得上传') } })
+  readonly.provide('jeepayApplymentReadOnly', true); readonly.mount(node('root'))
+  try { assert.equal(await readonly._instance.setupState.upload({ name: 'license_pic' }, { name: 'new.png', size: 128 }), false) }
+  finally { readonly.unmount() }
 })
 
 test('地区字典可按全路径及编码搜索，省市区联动保留无关字段并清理旧子级', () => {
@@ -743,7 +747,7 @@ test('汇付嵌套字段契约覆盖对象和数组，日期/材料有控件定�
 
 test('折叠列表支持增删和回显，异步图片回填按稳定行标识隔离，异常历史资料不覆盖', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/StructuredField.vue'), 'utf8'))
-  const component = evaluate(compileScript(descriptor, { id: 'structured-array-test' }).content, { vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../../utils/huifupayStructured': huifupayStructured }).default
+  const component = evaluate(compileScript(descriptor, { id: 'structured-array-test' }).content, { vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../../utils/huifupayStructured': huifupayStructured }).default
   component.render = () => null
   const node = type => ({ type, children: [] })
   const renderer = Vue.createRenderer({ createElement: node, createText: node, createComment: node, setText() {}, setElementText() {}, patchProp() {}, insert(n, p) { p.children.push(n) }, remove() {}, parentNode: () => null, nextSibling: () => null })
@@ -922,7 +926,7 @@ test('所有使用编号下拉的页面显式导入组件，不依赖自动扫�
 test('应用复用确认冻结目标 AppID，重复点击不重复绑定，也不调用开户提交', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/ApplymentPage.vue'), 'utf8'))
   const component = evaluate(compileScript(descriptor, { id: 'applyment-reuse-test' }).content, {
-    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRealName': huifupayRealName, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
+    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRealName': huifupayRealName, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
   }).default
   component.render = () => null
   const node = type => ({ type, children: [] }), calls = []; let resolve
@@ -965,7 +969,7 @@ test('渠道卡片同时提供新建与复用，当前应用已有记录时只�
 test('两步进件依次联动商户、应用、渠道，隔离旧渠道请求并支持失败重试', async () => {
   const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/applyment/ApplymentPage.vue'), 'utf8'))
   const component = evaluate(compileScript(descriptor, { id: 'two-step-applyment' }).content, {
-    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
+    vue: Vue, '../IdentitySelect/IdentitySelect.vue': { render: () => null }, './ApplymentChannelCard.vue': { render: () => null }, './GroupedApplymentForm.vue': { render: () => null }, './RealNamePanel.vue': { render: () => null }, '../../utils/huifupayRealName': huifupayRealName, './ApplymentFields.vue': { render: () => null }, './ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue': { render: () => null }, '../../utils/huifupayBusiness': huifupayBusiness, '../../utils/huifupayRequiredFields': huifupayRequiredFields, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../JeepayTable/JeepayTableColumns.vue': { render: () => null },
   }).default
   component.render = () => null
   const node = type => ({ type, children: [] })
@@ -1023,6 +1027,7 @@ test('进件 Anchor 在抽屉内定位，全部分组保持挂载，实例锚点
     await app._instance.subTree.component.exposed.locate('请填写：协议配置')
     assert.equal(scrolls[0],anchor.props.items[2].href);assert.match(selector,/agreement_info/);assert.deepEqual(focused,[{preventScroll:true}])
     await app._instance.subTree.component.exposed.locate('请填写商户名称');assert.equal(scrolls[1],anchor.props.items[0].href)
+    await app._instance.subTree.component.exposed.locate('缺少必填信息：reg_name');assert.equal(scrolls[2],anchor.props.items[0].href)
     media.matches=false;preview=create();await Vue.nextTick();assert.equal(anchors[1].props.affix,false)
     assert.notEqual(anchors[0].props.items[0].href,anchors[1].props.items[0].href)
     assert.deepEqual(Object.keys(basic),['reg_name'])
@@ -1183,4 +1188,110 @@ test('客诉页面隔离迟到的列表和详情响应，失败不会展示成�
 test('全新进件不使用静态或旧版表单回退，微信配置必须来自支付接口', () => {
   assert.equal(huifupayStructured.structuredDefinition('wx_conf_list'), undefined)
   assert.throws(() => huifupayBusiness.wechatMerchantFields({ wx_conf_list: '[{"pay_scene":"2"}]' }), /缺少微信商户配置定义/)
+})
+
+
+test('商户业务配置校验采用服务端裁剪后的表单，不要求商户填写运营费率，仍校验微信配置', () => {
+  const schema=JSON.parse(JSON.stringify(publishedForm))
+  for(const field of schema.BUSINESS) if(['ali_conf_list','wx_conf_list'].includes(field.name)) {
+    field.definition.fields=field.definition.fields.filter(f=>!['fee_rate','fee_min_amt','fee_rule_id','pay_channel_id'].includes(f.name))
+  }
+  const model={short_name:'测试',sign_user_info:'{"type":"LEGAL","mobile_no":"13800000000"}',ali_conf_list:'[{"pay_scene":"2","is_check_real_name":"N"}]'}
+  assert.doesNotThrow(()=>huifupayBusiness.validateBusinessForm(model,{},false,schema))
+  const invalid={...model,ali_conf_list:'[{"is_check_real_name":"N"}]'}
+  assert.throws(()=>huifupayBusiness.validateBusinessForm(invalid,{},false,schema),/支付场景/)
+  const wx={wx_conf_list:'[{"pay_scene":"2","is_check_real_name":"N","mcc":"5411"}]'}
+  assert.throws(()=>huifupayBusiness.validateWechatMerchantConfig({},wx,schema),/AppID|授权目录/)
+})
+
+test('平台审核按送审版本提交，驳回必须填写原因，商户端不能执行审核', async () => {
+  const file=path.join(__dirname,'../components/applyment/ApplymentPage.vue')
+  const {descriptor}=parse(fs.readFileSync(file,'utf8'))
+  const component=evaluate(compileScript(descriptor,{id:'platform-review-test'}).content,{
+    vue:Vue,'../IdentitySelect/IdentitySelect.vue':{render:()=>null},'./ApplymentChannelCard.vue':{render:()=>null},'./GroupedApplymentForm.vue':{render:()=>null},'./RealNamePanel.vue':{render:()=>null},'../../utils/huifupayRealName':huifupayRealName,'./ApplymentFields.vue':{render:()=>null},'./ApplymentReadOnlyForm.vue': { render: () => null }, './BusinessApplymentForm.vue':{render:()=>null},'../../utils/huifupayBusiness':huifupayBusiness,'../../utils/huifupayRequiredFields':huifupayRequiredFields,'../JeepayTable/JeepayTable.vue':{render:()=>null},'../JeepayTable/JeepayTableColumns.vue':{render:()=>null},
+  }).default
+  component.render=()=>null
+  const node=type=>({type,children:[]})
+  const renderer=Vue.createRenderer({createElement:node,createText:node,createComment:node,setText(){},setElementText(){},patchProp(){},insert(n,p){p.children.push(n)},remove(){},parentNode:()=>null,nextSibling:()=>null})
+  const prior=global.window;global.window={addEventListener(){},removeEventListener(){}}
+  try {
+    for(const manager of [true,false]) {
+      const calls=[]
+      const api={detail:async()=>({id:7,appId:'APP1',ifCode:'huifupay',merchantType:'ENT',version:8,reviewState:'PENDING',reviewRevision:3}),schema:async()=>publishedForm,form:async()=>({basic:{short_name:'测试'},business:{sign_user_info:'{"type":"LEGAL","mobile_no":"13800000000"}',ali_conf_list:'[{"pay_scene":"2","fee_rate":"0.60","is_check_real_name":"N"}]'}}),review:async(id,data)=>{calls.push({id,data});return{id,reviewState:data.decision==='APPROVE'?'APPROVED':'REJECTED',version:9}}}
+      const app=renderer.createApp(component,{api,manager,canAccess:()=>true});app.mount(node('root'))
+      try {
+        const state=app._instance.setupState
+        await state.openReview(7)
+        if(!manager){assert.equal(state.reviewVisible,false);await state.submitReview();assert.equal(calls.length,0);continue}
+        assert.equal(state.reviewVisible,true);state.reviewForm.decision='REJECT';await state.submitReview();assert.match(state.error,/驳回原因/);assert.equal(calls.length,0)
+        state.reviewForm.reason='请补正';await state.submitReview();assert.equal(calls[0].data.version,8);assert.equal(calls[0].data.reason,'请补正');assert.equal(calls[0].data.business,undefined)
+        await state.openReview(7);await state.submitReview();assert.equal(calls[1].data.version,8);assert.equal(calls[1].data.decision,'APPROVE');assert.equal(JSON.parse(calls[1].data.business.ali_conf_list)[0].fee_rate,'0.60')
+      }finally{app.unmount()}
+    }
+  }finally{global.window=prior}
+})
+
+
+test('注册资本按主体类型标记必填并在提交前提示中文名称，草稿和原定义不被改写', () => {
+  const field=publishedForm.ENT.find(f=>f.name==='reg_capital')
+  assert.equal(field.required,false)
+  for(const ent_type of ['2','3','4','6','7']) {
+    const model={ent_type}
+    const visible=huifupayRequiredFields.requiredApplymentFields([field],model)
+    assert.equal(visible[0].required,true)
+    assert.throws(()=>huifupayRequiredFields.validateBasicApplyment([field],model),/注册资本/)
+    assert.doesNotThrow(()=>huifupayRequiredFields.validateBasicApplyment([field],{ent_type,reg_capital:'10.00'}))
+  }
+  for(const ent_type of ['1','5','9',1,5,9]) {
+    assert.equal(huifupayRequiredFields.requiredApplymentFields([field],{ent_type}).length,0)
+    assert.doesNotThrow(()=>huifupayRequiredFields.validateBasicApplyment([field],{ent_type}))
+  }
+  assert.equal(field.required,false)
+})
+
+test('审核入口以服务端实时授权为准，旧会话缺少新权限仍显示，撤权后不可审核', async () => {
+  const {descriptor}=parse(fs.readFileSync(path.join(__dirname,'../components/applyment/ApplymentPage.vue'),'utf8'))
+  const component=evaluate(compileScript(descriptor,{id:'live-review-access-test'}).content,{
+    vue:Vue,'../IdentitySelect/IdentitySelect.vue':{render:()=>null},'./ApplymentChannelCard.vue':{render:()=>null},'./GroupedApplymentForm.vue':{render:()=>null},'./RealNamePanel.vue':{render:()=>null},'../../utils/huifupayRealName':huifupayRealName,'./ApplymentFields.vue':{render:()=>null},'./ApplymentReadOnlyForm.vue':{render:()=>null},'./BusinessApplymentForm.vue':{render:()=>null},'../../utils/huifupayBusiness':huifupayBusiness,'../../utils/huifupayRequiredFields':huifupayRequiredFields,'../JeepayTable/JeepayTable.vue':{render:()=>null},'../JeepayTable/JeepayTableColumns.vue':{render:()=>null},
+  }).default
+  component.render=()=>null
+  const node=type=>({type,children:[]})
+  const renderer=Vue.createRenderer({createElement:node,createText:node,createComment:node,setText(){},setElementText(){},patchProp(){},insert(n,p){p.children.push(n)},remove(){},parentNode:()=>null,nextSibling:()=>null})
+  const prior=global.window;global.window={addEventListener(){},removeEventListener(){}}
+  try {
+    for(const [manager,cached,current] of [[true,false,true],[true,true,false],[false,false,true]]) {
+      let calls=0
+      const api={reviewAccess:async()=>{calls++;return{canReview:current}}}
+      const app=renderer.createApp(component,{api,manager,canAccess:id=>id==='ENT_MCH_APPLYMENT_REVIEW'?cached:false});app.mount(node('root'))
+      try {
+        await new Promise(resolve=>setImmediate(resolve));await Vue.nextTick()
+        const state=app._instance.setupState
+        assert.equal(state.can('REVIEW'),manager?current:cached)
+        assert.equal(state.canViewForm,manager&&current);assert.equal(state.canViewMaterial,manager&&current)
+        assert.equal(calls,manager?1:0)
+      }finally{app.unmount()}
+    }
+  }finally{global.window=prior}
+})
+
+test('受控资料使用同一条件字段和业务表单，包含业务锚点且向下传递只读状态', async () => {
+  const {descriptor}=parse(fs.readFileSync(path.join(__dirname,'../components/applyment/ApplymentReadOnlyForm.vue'),'utf8'))
+  const forms=[],groups=[],business=[]
+  const Group={props:['fields','businessFields','modelValue','individual','requiredOnly'],setup(props,{slots}){groups.push({props,readonly:Vue.inject('jeepayApplymentReadOnly',false)});return()=>Vue.h('group',null,slots.business?.())}}
+  const Business={props:['schema','basic','modelValue','wxMerchantConfig'],setup(props){business.push(props);return()=>Vue.h('business')}}
+  const component=evaluate(compileScript(descriptor,{id:'readonly-form-test',inlineTemplate:true}).content,{vue:Vue,'./GroupedApplymentForm.vue':Group,'./BusinessApplymentForm.vue':Business,'../../utils/huifupayRequiredFields':huifupayRequiredFields}).default
+  const node=type=>({type,children:[]})
+  const renderer=Vue.createRenderer({createElement:node,createText:node,createComment:node,setText(){},setElementText(){},patchProp(){},insert(n,p){p.children.push(n)},remove(){},parentNode:()=>null,nextSibling:()=>null})
+  const schema=JSON.parse(JSON.stringify(publishedForm)),before=JSON.stringify(schema)
+  const data={basic:{ent_type:'5',card_info:'{"card_type":"0"}',scene_type:'ONLINE'},business:{agreement_info:'{"agreement_type":"0"}'},wxMerchantConfig:{wx_woa_app_id:'wx1111111111111111'}}
+  const app=renderer.createApp(component,{schema,data,applicationId:8,uploadMaterial:()=>{throw new Error('不应上传')}})
+  app.component('AForm',{props:['disabled'],setup(props,{slots}){forms.push(props);return()=>Vue.h('form',null,slots.default?.())}})
+  app.mount(node('root'))
+  try {
+    assert.equal(forms[0].disabled,true);assert.equal(groups[0].readonly,true);assert.equal(groups[0].props.requiredOnly,true)
+    assert.deepEqual(groups[0].props.fields.map(f=>f.name),huifupayRequiredFields.requiredApplymentFields(schema.ENT,data.basic).map(f=>f.name))
+    assert.ok(!groups[0].props.fields.some(f=>['reg_capital','settle_config','cash_config'].includes(f.name)))
+    assert.equal(groups[0].props.businessFields,schema.BUSINESS);assert.equal(business[0].modelValue,data.business);assert.equal(business[0].wxMerchantConfig,data.wxMerchantConfig)
+    assert.equal(JSON.stringify(schema),before)
+  }finally{app.unmount()}
 })

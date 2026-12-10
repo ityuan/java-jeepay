@@ -3,7 +3,7 @@
   <template v-else>
     <a-form-item v-if="isChannel" label="支付场景" required>
       <a-checkbox-group :value="selectedScenes" :options="sceneOptions" @update:value="selectScenes" />
-      <a-typography-paragraph type="secondary">可选择多个场景，每个场景分别填写费率和相关配置。</a-typography-paragraph>
+      <a-typography-paragraph type="secondary">{{ merchant ? '可选择多个场景，渠道开通费率由运营维护的服务商参数自动填入。' : '可选择多个场景，每个场景分别填写费率和相关配置。' }}</a-typography-paragraph>
     </a-form-item>
     <template v-for="(entry, index) in entries" :key="entryKey(entry, index)">
       <a-divider v-if="isChannel" orientation="left">{{ sceneLabel(entry.pay_scene) }}</a-divider>
@@ -17,7 +17,7 @@ import { computed } from 'vue'
 import ApplymentFields from './ApplymentFields.vue'
 import { parseStructured, type StructuredDefinition } from '../../utils/huifupayStructured'
 import { businessFields, selectBusinessScenes, supportedBusinessScenes } from '../../utils/huifupayBusiness'
-const props = defineProps<{ name: string; definition: StructuredDefinition; modelValue?: any; basic: Record<string, any>; individual?: boolean }>()
+const props = defineProps<{ name: string; definition: StructuredDefinition; modelValue?: any; basic: Record<string, any>; individual?: boolean; merchant?: boolean }>()
 const emit = defineEmits(['update:modelValue'])
 const parsed = computed(() => { try { return { value: parseStructured(props.modelValue, props.definition.type), invalid: false } } catch { return { value: null, invalid: true } } })
 const invalid = computed(() => parsed.value.invalid)

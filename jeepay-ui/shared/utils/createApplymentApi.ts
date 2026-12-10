@@ -11,6 +11,8 @@ export function createApplymentApi(request: any, base: string) {
     realNames: (id: number) => call(`/${id}/realNames/load`, 'POST'),
     realNameForm: (id: number, record: number) => call(`/${id}/realNames/${record}/form`),
     realNameAction: (id: number, record: number, action: string, data: any) => call(`/${id}/realNames/${record}/${action}`, 'POST', data),
+    reviewAccess: () => call('/reviewAccess'),
+    review: (id: number, data: any) => call(`/${id}/review`, 'POST', data),
     detail: (id: number) => call(`/${id}`),
     form: (id: number) => call(`/${id}/form`),
     create: (data: any) => call('', 'POST', data),

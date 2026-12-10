@@ -8,7 +8,7 @@
     <template v-for="channel in channels" :key="channel.name">
       <a-divider orientation="left">{{ channel.label }}</a-divider>
       <a-checkbox :checked="Boolean(value[channel.name])" @update:checked="checked => toggle(channel.name, checked)">申请开通{{ channel.label }}</a-checkbox>
-      <div :data-applyment-field="channel.name"><FlatBusinessField v-if="value[channel.name]" v-bind="$attrs" :name="channel.name" :definition="structuredDefinition(channel.name, individual, schema)!" :model-value="value[channel.name]" :basic="basic" :individual="individual" @update:model-value="data => update({ ...value, [channel.name]: data })" @error="error => emit('error', error)" /></div>
+      <div :data-applyment-field="channel.name"><FlatBusinessField v-if="value[channel.name]" v-bind="$attrs" :name="channel.name" :definition="structuredDefinition(channel.name, individual, schema)!" :model-value="value[channel.name]" :basic="basic" :individual="individual" :merchant="merchant" @update:model-value="data => update({ ...value, [channel.name]: data })" @error="error => emit('error', error)" /></div>
     </template>
     <template v-if="value.wx_conf_list && wxFields.length">
       <a-divider orientation="left">微信商户配置</a-divider>
@@ -23,7 +23,7 @@ import ApplymentFields from './ApplymentFields.vue'
 import FlatBusinessField from './FlatBusinessField.vue'
 import { structuredDefinition } from '../../utils/huifupayStructured'
 import { prepareBusiness, wechatMerchantFields } from '../../utils/huifupayBusiness'
-const props = defineProps<{ modelValue: Record<string, any>; basic: Record<string, any>; individual?: boolean; schema: Record<string, any>; wxMerchantConfig?: Record<string, any> }>()
+const props = defineProps<{ modelValue: Record<string, any>; basic: Record<string, any>; individual?: boolean; schema: Record<string, any>; wxMerchantConfig?: Record<string, any>; merchant?: boolean }>()
 const emit = defineEmits(['update:modelValue', 'update:wxMerchantConfig', 'error'])
 const prepared = computed(() => { try { return { value: prepareBusiness(props.modelValue, props.basic, props.individual), invalid: false } } catch { return { value: props.modelValue, invalid: true } } })
 const value = computed(() => prepared.value.value), invalid = computed(() => prepared.value.invalid)

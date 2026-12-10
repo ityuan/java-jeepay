@@ -154,6 +154,10 @@ public class IsvPayInterfaceConfigController extends CommonCtrl {
             payInterfaceConfig.setCreatedBy(realName);
         }
 
+        if ("huifupay".equals(ifCode)) {
+            com.jeequan.jeepay.core.model.applyment.HuifupayMerchantBusiness.validateConfiguredRates(
+                    com.alibaba.fastjson.JSONObject.parseObject(payInterfaceConfig.getIfParams()));
+        }
         boolean result = payInterfaceConfigService.saveOrUpdate(payInterfaceConfig);
         if (!result) {
             return ApiRes.fail(ApiCodeEnum.SYSTEM_ERROR, "配置失败");
