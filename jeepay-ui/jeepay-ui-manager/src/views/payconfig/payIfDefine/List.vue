@@ -1,17 +1,6 @@
 <template>
   <page-header-wrapper>
-    <div style="background-color: #f0f2f5; padding: 20px; border-radius: 10px">
-      <a-alert message="" type="info" style="width: calc(100% - 24px); margin-bottom: 20px">
-        <template #description>
-          <p style="display: flex; justify-content: space-between; margin: 0 0 4px">
-            计全科技已开放支付接口购买渠道，官方团队开发、源码提供、下载后直接使用。
-            <a href="https://docs.jeequan.com/docs/jeepay/jeepay-1ejdnsuhveb16" target="_blank">
-              接口下载、安装说明。
-            </a>
-            <a href="https://www.jeequan.com/ifstore/list.html" target="_blank">前往接口市场 ></a>
-          </p>
-        </template>
-      </a-alert>
+    <div class="pay-interface-list">
       <JeepayCard
         ref="infoCard"
         :reqCardListFunc="reqCardListFunc"
@@ -28,31 +17,30 @@
               class="jeepay-card-content-header"
               :style="{
                 backgroundColor: record.bgColor,
-                height: vdata.jeepayCard.height / 2 + 'px',
+                height: '100px',
               }"
             >
               <img
                 v-if="record.icon"
                 :src="record.icon"
-                :style="{ height: vdata.jeepayCard.height / 5 + 'px' }"
+                class="interface-icon"
+                :alt="record.ifName"
               />
             </div>
-            <div
-              class="jeepay-card-content-body"
-              :style="{ height: vdata.jeepayCard.height / 2 - 50 + 'px' }"
-            >
-              <div class="title">
-                {{ record.ifName }}
+            <div class="jeepay-card-content-body">
+              <div class="title" :title="record.ifName">{{ record.ifName }}</div>
+              <a-space class="interface-capabilities" :size="4" wrap>
                 <a-tag v-if="record.isSupportApplyment === 1" color="blue">支持进件</a-tag>
-              </div>
+                <a-tag v-if="record.isSupportComplaint === 1" color="green">客诉已开启</a-tag>
+              </a-space>
             </div>
             <!-- 卡片底部操作栏 -->
             <div class="jeepay-card-ops">
-              <a-tooltip placement="top" title="编辑">
-                <EditOutlined key="edit" type="edit" @click="addOrEdit(record.ifCode)" />
+              <a-tooltip v-if="$access('ENT_PC_IF_DEFINE_EDIT')" placement="top" title="编辑">
+                <a-button type="text" :aria-label="`编辑${record.ifName}`" @click="addOrEdit(record.ifCode)"><EditOutlined /></a-button>
               </a-tooltip>
-              <a-tooltip placement="top" title="删除">
-                <DeleteOutlined key="delete" type="delete" @click="del(record.ifCode)" />
+              <a-tooltip v-if="$access('ENT_PC_IF_DEFINE_DEL')" placement="top" title="删除">
+                <a-button type="text" :aria-label="`删除${record.ifName}`" @click="del(record.ifCode)"><DeleteOutlined /></a-button>
               </a-tooltip>
             </div>
           </div>
@@ -73,8 +61,8 @@ const { $infoBox, $access } = getCurrentInstance()!.appContext.config.globalProp
 const vdata = reactive({
   jeepayCard: {
     name: '支付接口',
-    height: 200,
-    span: { xxl: 8, xl: 4, lg: 4, md: 3, sm: 2, xs: 1 },
+    height: 240,
+    span: { xxl: 6, xl: 4, lg: 4, md: 3, sm: 2, xs: 1 },
     addAuthority: $access('ENT_PC_IF_DEFINE_ADD'),
   },
 })
@@ -105,5 +93,34 @@ function del(ifCode) {
 
 <style lang="less" scoped>
 @import "@shared/styles/pay-interface-card.less";
-.title { font-size: 13px; }
+.pay-interface-list {
+  padding: 20px;
+}
+.interface-icon {
+  height: 40px;
+  max-width: calc(100% - 32px);
+  object-fit: contain;
+}
+.jeepay-card-content-body {
+  height: 90px;
+  padding: 12px;
+  box-sizing: border-box;
+  justify-content: center;
+  gap: 8px;
+  .title {
+    width: 100%;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.interface-capabilities {
+  min-height: 22px;
+  justify-content: center;
+  :deep(.ant-tag) { margin-inline-end: 0; }
+}
 </style>

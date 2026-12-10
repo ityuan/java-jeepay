@@ -13,7 +13,7 @@
 - `utils/throttle.js`：节流与防抖。
 - `tests/console.test.cjs`：导航和菜单事件回归测试。
 - `components/applyment`：双端进件列表、资料、结算账户、材料及办理状态页面；宿主注入请求实例和权限。
-- `utils/createApplymentApi.ts`：按宿主请求封装创建运营/商户进件 API，不持有另一端的登录态。完整启用步骤见后端 `docs/channel/huifupay-applyment.md`。
+- `utils/createApplymentApi.ts`：按宿主请求封装创建运营/商户进件 API，不持有另一端的登录态。数据库仅执行 `jeepay/docs/sql/init.sql` 即完成初始化；完整启用步骤见后端 `docs/channel/huifupay-applyment.md`。
 
 ## 使用方式
 
@@ -68,7 +68,7 @@ python3 shared/scripts/convert-huifupay-branches.py /path/to/银行支行编码.
 
 ## 汇付嵌套资料的字段化表单
 
-当前表单及嵌套字段读取支付接口发布 JSON 中的 `definition`；只为旧快照保留 `data/history/huifupay-structured-fields-20261208.json` 兼容数据。2026-12-08 对照以下接口定义生成并核对：
+当前表单及嵌套字段只读取支付接口发布 JSON 中的 `definition`；不提供静态或旧版表单回退。2026-12-08 对照以下接口定义生成并核对：
 
 - 用户指定的[企业 2022 契约](https://paas.huifu.com/navigator/ossApi/api_shjj_qyshjbxxrz.json)、[个人 2022 契约](https://paas.huifu.com/navigator/ossApi/api_shjj_grshjbxxrz.json)。
 - 本系统已有新版字段对应的[企业进件契约](https://paas.huifu.com/navigator/ossApi/api_shjj_qyshjbxxrz_kyc.json)、[个人进件契约](https://paas.huifu.com/navigator/ossApi/api_shjj_grshjbxxrz_kyc.json)。请求地址仍为 `/v2/merchant/basicdata/ent`、`/indv`。
@@ -105,3 +105,7 @@ python3 shared/scripts/convert-huifupay-branches.py /path/to/银行支行编码.
 ## 图片材料类型的内部传递
 
 普通图片上传区域不再显示或允许修改 `Fxx` 输入框。`huifupayMaterials.ts` 根据字段定义自动解析 `file_type`，并处理签约人身份和电子账户授权等场景；上传仍调用原有私有材料接口，后台任务继续把该类型提交给汇付图片接口。编码无法确定时阻止上传并提示核对配置，不默认猜选任意类型。可选扩展资料的 `file_id` 则读取该条资料已有的 `file_type`，不在图片按钮旁重复提供编码输入。
+
+## 客诉管理
+
+`components/complaint/ComplaintPage.vue` 与 `utils/createComplaintApi.ts` 供运营和商户两端共用。微信、支付宝、400 用 Tabs 区分；按宿主权限展示同步、回复、退款审批反馈、本地记录及分派。支付接口开关、数据库迁移和能力范围见 [`huifupay-complaint.md`](../../jeepay/docs/channel/huifupay-complaint.md)。

@@ -26,9 +26,9 @@ const sceneDrafts = new Map<string, Record<string, any>[]>()
 const selectedScenes = computed(() => [...new Set(entries.value.filter(entry => entry.pay_scene).map(entry => String(entry.pay_scene)))])
 const sceneOptions = computed(() => {
   const options = (props.definition.fields.find(field => field.name === 'pay_scene')?.options || []).filter((option: any) => supportedBusinessScenes(props.name).includes(option.value))
-  return [...options, ...selectedScenes.value.filter(value => !options.some((option: any) => option.value === value)).map(value => ({ value, label: `历史场景（${value}，当前不支持，请取消）` }))]
+  return options
 })
-function sceneLabel(scene?: string) { return sceneOptions.value.find((option: any) => option.value === String(scene))?.label || '历史配置（请核对支付场景）' }
+function sceneLabel(scene?: string) { return sceneOptions.value.find((option: any) => option.value === String(scene))?.label || '请选择支付场景' }
 function visibleFields(entry: any) { return businessFields(props.definition.fields, props.name, entry, props.basic, props.individual).filter(field => !(isChannel.value && entry.pay_scene && field.name === 'pay_scene')) }
 function selectScenes(scenes: any[]) {
   if (invalid.value) return

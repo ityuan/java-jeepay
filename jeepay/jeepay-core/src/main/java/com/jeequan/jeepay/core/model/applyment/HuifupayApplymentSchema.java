@@ -10,7 +10,7 @@ import java.util.*;
 
 /** 斗拱商户（不是分账用户）进件字段契约，服务器和双端共用。 */
 public final class HuifupayApplymentSchema {
-    public static final String VERSION = "huifupay-merchant-20261208";
+    public static final String VERSION = "huifupay-form-v1";
     public static final Set<String> OPERATOR_FIELDS = Set.of("settle_config", "cash_config", "elec_acct_config", "activated_products");
     private static final JSONObject SCHEMA;
     static {

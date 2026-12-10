@@ -33,7 +33,7 @@ public final class HuifupayWechatConfig {
     }
     public static List<JSONObject> plan(JSONObject payload,boolean required) {
         JSONObject business=payload.getJSONObject("business"), config=payload.getJSONObject("wxMerchantConfig");
-        if(business==null||business.getString("wx_conf_list")==null||config==null)return List.of(); // 历史未登记计划的记录不补发
+        if(business==null||business.getString("wx_conf_list")==null||config==null)return List.of(); // 未申请微信场景或未填写微信配置时不生成计划
         config=normalize(config);
         Map<String,JSONObject> groups=new LinkedHashMap<>();
         for(Object item:JSON.parseArray(business.getString("wx_conf_list"))) {

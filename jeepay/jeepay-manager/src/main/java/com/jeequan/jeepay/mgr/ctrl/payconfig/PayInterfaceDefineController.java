@@ -128,6 +128,7 @@ public class PayInterfaceDefineController extends CommonCtrl {
             jsonArray.add(object);
         }
         payInterfaceDefine.setWayCodes(jsonArray);
+        validateComplaint(payInterfaceDefine);
         validateApplyment(payInterfaceDefine);
 
         boolean result = payInterfaceDefineService.save(payInterfaceDefine);
@@ -175,6 +176,7 @@ public class PayInterfaceDefineController extends CommonCtrl {
             jsonArray.add(object);
         }
         payInterfaceDefine.setWayCodes(jsonArray);
+        validateComplaint(payInterfaceDefine);
         validateApplyment(payInterfaceDefine);
 
         boolean result = payInterfaceDefineService.updateById(payInterfaceDefine);
@@ -222,11 +224,18 @@ public class PayInterfaceDefineController extends CommonCtrl {
         if(define.getApplymentDesc()!=null&&define.getApplymentDesc().length()>500)throw new BizException("进件说明最多500字");
         if(define.getIsSupportApplyment()==1) {
             if(!Byte.valueOf((byte)1).equals(define.getIsIsvMode()))throw new BizException("进件需要支持服务商子商户模式");
-            var schema=com.jeequan.jeepay.core.model.applyment.ApplymentDefinition.validate(define.getIfCode(),define.getApplymentParams(),define.getApplymentVersion());
-            define.setApplymentParams(schema.toJSONString());
             PayInterfaceDefine old=payInterfaceDefineService.getById(define.getIfCode());
-            if(old!=null&&old.getApplymentParams()!=null&&!old.getApplymentParams().equals(define.getApplymentParams())&&java.util.Objects.equals(old.getApplymentVersion(),define.getApplymentVersion()))throw new BizException("表单定义已变更，请递增表单版本");
+            var schema=com.jeequan.jeepay.core.model.applyment.ApplymentDefinition.validateUpdate(
+                    define.getIfCode(), define.getApplymentParams(), define.getApplymentVersion(),
+                    old==null?null:old.getApplymentParams(), old==null?null:old.getApplymentVersion());
+            define.setApplymentParams(schema.toJSONString());
         }
+    }
+
+    private void validateComplaint(PayInterfaceDefine define) {
+        if(define.getIsSupportComplaint()==null){var old=payInterfaceDefineService.getById(define.getIfCode());define.setIsSupportComplaint(old==null?(byte)0:old.getIsSupportComplaint());}
+        if(!java.util.Set.of((byte)0,(byte)1).contains(define.getIsSupportComplaint()))throw new BizException("客诉开关无效");
+        if(define.getIsSupportComplaint()==1&&!"huifupay".equals(define.getIfCode()))throw new BizException("该渠道尚未安装客诉适配器");
     }
 
 }

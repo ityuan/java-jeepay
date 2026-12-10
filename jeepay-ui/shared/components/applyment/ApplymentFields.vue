@@ -28,9 +28,9 @@
           @update:value="value => change(field.name, value)"
         />
         <a-select v-else-if="enumOptions(field)" :value="modelValue[field.name]" @update:value="value => change(field.name, value)" :options="enumOptions(field)" show-search :filter-option="filterEnumOption" :placeholder="'请选择' + field.label" allow-clear />
-        <a-form-item-rest v-else-if="field.kind === 'json' && (field.definition || structuredDefinition(field.name, individual))">
-          <FlatBusinessField v-if="businessFlat" :name="field.name" :definition="field.definition || structuredDefinition(field.name, individual)!" :model-value="modelValue[field.name]" :basic="basic || {}" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
-          <StructuredField v-else :required-only="requiredOnly" :definition="field.definition || structuredDefinition(field.name, individual)!" :model-value="modelValue[field.name]" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
+        <a-form-item-rest v-else-if="field.kind === 'json' && field.definition">
+          <FlatBusinessField v-if="businessFlat" :name="field.name" :definition="field.definition" :model-value="modelValue[field.name]" :basic="basic || {}" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
+          <StructuredField v-else :required-only="requiredOnly" :definition="field.definition" :model-value="modelValue[field.name]" :individual="individual" :application-id="applicationId" :upload-material="uploadMaterial" :load-material="loadMaterial" :ensure-application="ensureApplication" @update:model-value="value => change(field.name, value)" @error="value => emit('error', value)" />
         </a-form-item-rest>
         <BranchSelect v-else-if="field.name === 'branch_code'" :value="modelValue[field.name]" @select="(value, option) => emit('update:modelValue', selectBranch(modelValue, value, option))" />
         <a-textarea v-else-if="field.kind === 'json'" :value="modelValue[field.name]" :rows="4" :maxlength="field.maxLength" :placeholder="jsonHint(field.name)" @update:value="value => change(field.name, value)" />
@@ -51,7 +51,6 @@ import StructuredField from './StructuredField.vue'
 import FlatBusinessField from './FlatBusinessField.vue'
 import BranchSelect from './BranchSelect.vue'
 import { selectBranch } from '../../utils/huifupayBranches'
-import { structuredDefinition } from '../../utils/huifupayStructured'
 import AreaSelect from './AreaSelect.vue'
 import { areaKind, selectArea } from '../../utils/huifupayAreas'
 import MaterialImage from './MaterialImage.vue'

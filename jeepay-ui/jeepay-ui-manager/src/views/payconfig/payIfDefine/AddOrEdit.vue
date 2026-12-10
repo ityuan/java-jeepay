@@ -39,6 +39,12 @@
           </a-form-item>
         </a-col>
         <a-col :span="24">
+          <a-form-item label="是否启用客诉接入" name="isSupportComplaint">
+            <a-switch v-model:checked="vdata.saveObject.isSupportComplaint" :checked-value="1" :un-checked-value="0" :disabled="(vdata.saveObject.ifCode || vdata.ifCode) !== 'huifupay'" checked-children="开启" un-checked-children="关闭" />
+            <div><a-typography-text type="secondary">已安装汇付斗拱微信、支付宝和 400 客诉适配器。关闭后保留本地记录，停止新的渠道同步与处理。</a-typography-text></div>
+          </a-form-item>
+        </a-col>
+        <a-col :span="24">
           <a-form-item label="支付参数配置页面类型" name="configPageType">
             <a-radio-group v-model:value="vdata.saveObject.configPageType">
               <a-radio :value="1">根据接口配置定义描述渲染页面</a-radio>
@@ -202,6 +208,7 @@ function show(ifCode) {
     state: 1,
     configPageType: 1,
     isSupportApplyment: 0,
+    isSupportComplaint: 0,
     applymentVersion: '1.0',
   }
 

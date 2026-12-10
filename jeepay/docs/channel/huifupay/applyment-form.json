@@ -795,7 +795,21 @@
             "required": true,
             "condition": false,
             "maxLength": 1,
-            "description": "0：对公账户 1：对私法人账户 2：对私非法人账户  示例值：0"
+            "description": "0：对公账户 1：对私法人账户 2：对私非法人账户  示例值：0",
+            "options": [
+              {
+                "value": "0",
+                "label": "对公账户"
+              },
+              {
+                "value": "1",
+                "label": "对私法人账户"
+              },
+              {
+                "value": "2",
+                "label": "对私非法人账户"
+              }
+            ]
           },
           {
             "name": "card_name",
@@ -5214,5 +5228,5 @@
       ]
     }
   ],
-  "version": "huifupay-form-20261209"
+  "version": "huifupay-form-v1"
 }

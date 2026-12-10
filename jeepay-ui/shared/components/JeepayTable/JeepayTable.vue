@@ -87,7 +87,8 @@ const props: any = defineProps({
   reqTableDataFunc: { type: Function, default: () => {} },
   searchData: { type: Object, default: () => {} }, // 搜索条件参数
   pageSize: { type: Number, default: 10 }, // 默认每页条数
-  initData: { type: Boolean, default: true }, // 初始化列表数据， 默认true
+  initData: { type: Boolean, default: true }, // 初始化列表数据，默认 true
+  showSizeChanger: { type: Boolean, default: undefined }, // 未指定时沿用 Ant Design Vue 默认行为
   autoRefTableConfig: { type: Object, default: null }, // {defaultOpen: true, interval: 10}
   rowSelection: { type: Object, default: null },
   rowKey: { type: [String, Function], default: () => {} }, // 定义rowKey 如果不定义将会出现（树状结构出问题， checkbox不消失等）
@@ -110,6 +111,7 @@ let pagination = reactive({
   total: 0,
   current: 1,
   pageSize: props.pageSize,
+  showSizeChanger: props.showSizeChanger,
   showTotal: (total) => `共${total}条`,
 }) // ATable 分页配置项
 let showLoading = ref(false) // loading效果

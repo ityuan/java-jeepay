@@ -57,7 +57,8 @@ public class MchApplymentService {
     }
     public JSONObject schema(String code,Long id,ApplymentActor actor) {
         if(id!=null){JSONObject row=owned(id,actor,false);requireOriginal(row);JSONObject rev=repo.one("SELECT schema_snapshot,schema_version FROM t_mch_applyment_revision WHERE applyment_id=? AND revision_no=?",id,row.getIntValue("currentRevision"));
-            JSONObject frozen=rev.getString("schemaSnapshot")==null?ApplymentDefinition.legacy(rev.getString("schemaVersion")):JSON.parseObject(rev.getString("schemaSnapshot"));frozen.put("version",rev.getString("schemaVersion"));return ApplymentDefinition.forActor(frozen,actor.manager());}
+            if(rev==null||rev.getString("schemaSnapshot")==null)throw new BizException("进件表单快照缺失，请核对数据完整性");
+            JSONObject frozen=JSON.parseObject(rev.getString("schemaSnapshot"));frozen.put("version",rev.getString("schemaVersion"));return ApplymentDefinition.forActor(frozen,actor.manager());}
         JSONObject def=repo.one("SELECT * FROM t_pay_interface_define WHERE if_code=?",code);
         if(def==null||def.getIntValue("isSupportApplyment")!=1||def.getIntValue("state")!=1)throw new BizException("该渠道未开放进件");
         JSONObject published=ApplymentDefinition.validate(code,def.getString("applymentParams"),def.getString("applymentVersion"));return ApplymentDefinition.forActor(published,actor.manager());
@@ -78,7 +79,7 @@ public class MchApplymentService {
             JSONObject existing=repo.one("SELECT id,applyment_no,app_id FROM t_mch_applyment WHERE app_id=? AND if_code=? AND (active_slot=1 OR basic_state='APPROVED') ORDER BY id DESC LIMIT 1",appId,code);
             if(existing!=null){reason="当前应用已有该渠道记录，请继续当前应用的原记录";def.put("existingId",existing.getLongValue("id"));def.put("existingNo",existing.getString("applymentNo"));def.put("operation","CONTINUE");}
             else {
-                JSONObject source=repo.one("SELECT * FROM t_mch_applyment WHERE mch_no=? AND isv_no=? AND if_code=? AND source_applyment_id IS NULL AND (channel_account_slot=1 OR basic_state='APPROVED') ORDER BY CASE WHEN basic_state='APPROVED' AND busi_state='OPENED' AND sign_state='SIGNED' AND channel_mch_no IS NOT NULL AND channel_mch_no<>'' THEN 0 ELSE 1 END,id DESC LIMIT 1",app.getString("mchNo"),app.getString("isvNo"),code);
+                JSONObject source=repo.one("SELECT * FROM t_mch_applyment WHERE mch_no=? AND isv_no=? AND if_code=? AND source_applyment_id IS NULL AND (active_slot=1 OR basic_state='APPROVED') ORDER BY CASE WHEN basic_state='APPROVED' AND busi_state='OPENED' AND sign_state='SIGNED' AND channel_mch_no IS NOT NULL AND channel_mch_no<>'' THEN 0 ELSE 1 END,id DESC LIMIT 1",app.getString("mchNo"),app.getString("isvNo"),code);
                 if(source!=null){
                     def.put("sourceId",source.getLongValue("id"));def.put("sourceNo",source.getString("applymentNo"));def.put("sourceAppId",source.getString("appId"));
                     boolean reusable=accountReady(source)&&reason==null;
@@ -281,7 +282,7 @@ public class MchApplymentService {
         if(Set.of("QUERY","RECOVER").contains(action))queryConfig(row);else {currentIdentity(row);isvConfig(row);}
         if ("CLOSE".equals(action)) {
             if (!"DRAFT".equals(row.getString("basicState"))) throw new BizException("仅能关闭尚未提交的草稿，不能撤销上游开户");
-            repo.jdbc().update("UPDATE t_mch_applyment SET basic_state='CLOSED',active_slot=NULL,channel_account_slot=NULL,version=version+1 WHERE id=?", id);
+            repo.jdbc().update("UPDATE t_mch_applyment SET basic_state='CLOSED',active_slot=NULL,version=version+1 WHERE id=?", id);
         } else if ("QUERY".equals(action)) {
             if (row.getString("channelMchNo") == null || row.getString("channelMchNo").isBlank()) throw new BizException("暂无汇付商户号；提交未知时请由运营核验原流水，禁止重复开户");
             enqueue(row, "QUERY", "query:" + id + ":" + System.currentTimeMillis() / 30000, new JSONObject());

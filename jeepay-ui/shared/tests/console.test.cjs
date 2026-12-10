@@ -52,9 +52,9 @@ const huifupayAreas = evaluate(fs.readFileSync(path.join(__dirname, '../utils/hu
 const huifupayBranches = evaluate(fs.readFileSync(path.join(__dirname, '../utils/huifupayBranches.ts'), 'utf8'), {
   '../data/huifupay-bank-branches.json?url': '/branches.json',
 })
+const publishedForm = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../jeepay/docs/channel/huifupay/applyment-form.json'), 'utf8'))
 const huifupayStructured = evaluate(fs.readFileSync(path.join(__dirname, '../utils/huifupayStructured.ts'), 'utf8'), {
   './huifupayOptions': huifupayOptions,
-  '../data/history/huifupay-structured-fields-20261208.json': JSON.parse(fs.readFileSync(path.join(__dirname, '../data/history/huifupay-structured-fields-20261208.json'), 'utf8')),
 })
 const huifupayBusiness = evaluate(fs.readFileSync(path.join(__dirname, '../utils/huifupayBusiness.ts'), 'utf8'), { './huifupayStructured': huifupayStructured })
 
@@ -268,7 +268,7 @@ test('商户参数定义兼容两种 API 返回，并拒绝空定义和非法 JS
 
 test('斗拱参数表单按真实接口结构加载字段和已保存值并打开', async () => {
   const schema = evaluate(fs.readFileSync(path.join(__dirname, '../utils/payConfigSchema.ts'), 'utf8'), {})
-  const sql = fs.readFileSync(path.join(__dirname, '../../../jeepay/docs/sql/channel-huifupay.sql'), 'utf8')
+  const sql = fs.readFileSync(path.join(__dirname, '../../../jeepay/docs/sql/init.sql'), 'utf8')
   const definitions = [...sql.matchAll(/'(\[\{[^\n]+\}\])'/g)].map(m => JSON.parse(m[1])).find(fields => fields.some(f => f.name === 'huifuId'))
   assert(definitions)
   for (const platform of ['manager', 'merchant']) {
@@ -459,7 +459,7 @@ test('支付宝和微信业务 MCC 使用 AT 字典，支持分类搜索并保�
   }
   assert.equal(huifupayEnums.filterEnumOption('不存在的行业', veterinary), false)
   for (const name of ['ali_conf_list', 'wx_conf_list']) {
-    const field = huifupayStructured.structuredDefinition(name).fields.find(field => field.name === 'mcc')
+    const field = huifupayStructured.structuredDefinition(name, false, publishedForm).fields.find(field => field.name === 'mcc')
     const selectable = huifupayEnums.getFieldEnumOptions(field, 'LEGACY-CODE')
     assert.equal(selectable.length, 366)
     assert.equal(selectable.find(option => option.value === '0742').label, veterinary.label)
@@ -467,7 +467,7 @@ test('支付宝和微信业务 MCC 使用 AT 字典，支持分类搜索并保�
     assert.equal(huifupayEnums.getFieldEnumOptions(field).length, 365)
   }
   assert.equal(huifupayOptions.huifupayMccOptions.length, 444)
-  assert.equal(huifupayStructured.structuredDefinition('card_info').fields.some(field => field.options === options), false)
+  assert.equal(huifupayStructured.structuredDefinition('card_info', false, publishedForm).fields.some(field => field.options === options), false)
 })
 
 test('进件行业和经营类型下拉正确回显及提交字符串编码，搜索与清空不修改其他字段', async () => {
@@ -672,7 +672,7 @@ test('结算账户表单通过地区与支行下拉提交编码，保留高级�
   const Wrapper = Vue.defineComponent({ setup(_, { slots }) { return () => Vue.h('wrapper', null, slots.default?.()) } })
   const original = JSON.stringify({ card_type: '0', card_no: '原卡号', prov_id: '110000', area_id: '110100', cert_no: '高级资料保留' })
   const model = Vue.ref(original)
-  const app = renderer.createApp({ render: () => Vue.h(component, { modelValue: model.value, 'onUpdate:modelValue': value => model.value = value }) })
+  const app = renderer.createApp({ render: () => Vue.h(component, { definition: huifupayStructured.structuredDefinition('card_info', false, publishedForm), modelValue: model.value, 'onUpdate:modelValue': value => model.value = value }) })
   for (const name of ['ARow', 'ACol', 'ASelect', 'AInput', 'AAlert', 'ACollapse', 'ACollapsePanel', 'ATextarea', 'ADatePicker']) app.component(name, Wrapper)
   app.component('AFormItemRest', appRequire('ant-design-vue/lib/form/FormItemContext').default)
   app.component('AFormItem', Vue.defineComponent({ props: ['label'], setup(props, { slots }) { labels.push(props.label); return () => Vue.h('item', null, slots.default?.()) } }))
@@ -725,7 +725,8 @@ test('进件日期控件回显原日期，选择和清空保持 yyyyMMdd 字符�
 })
 
 test('汇付嵌套字段契约覆盖对象和数组，日期/材料有控件定义，空分组不提交且未知字段保留', () => {
-  const { structuredDefinition: definition, parseStructured: parseValue, serializeStructured: serialize } = huifupayStructured
+  const { parseStructured: parseValue, serializeStructured: serialize } = huifupayStructured
+  const definition = (name, individual = false) => huifupayStructured.structuredDefinition(name, individual, publishedForm)
   for (const name of ['beneficiary_info', 'card_info', 'settle_config', 'cash_config', 'elec_acct_config', 'share_holder_info_list', 'extended_material_list', 'material_card_info']) assert(definition(name)?.fields.length)
   assert.equal(definition('cash_config', true).type, 'array')
   assert.equal(definition('elec_acct_config').fields.find(f => f.name === 'elec_card_list').definition.type, 'array')
@@ -747,7 +748,7 @@ test('折叠列表支持增删和回显，异步图片回填按稳定行标识�
   const node = type => ({ type, children: [] })
   const renderer = Vue.createRenderer({ createElement: node, createText: node, createComment: node, setText() {}, setElementText() {}, patchProp() {}, insert(n, p) { p.children.push(n) }, remove() {}, parentNode: () => null, nextSibling: () => null })
   const model = Vue.ref('[{"bo_name":"第一位","future":"保留"},{"bo_name":"第二位"}]')
-  const app = renderer.createApp({ render: () => Vue.h(component, { definition: huifupayStructured.structuredDefinition('beneficiary_info'), modelValue: model.value, uploadMaterial() {}, 'onUpdate:modelValue': value => model.value = value }) })
+  const app = renderer.createApp({ render: () => Vue.h(component, { definition: huifupayStructured.structuredDefinition('beneficiary_info', false, publishedForm), modelValue: model.value, uploadMaterial() {}, 'onUpdate:modelValue': value => model.value = value }) })
   app.mount(node('root'))
   try {
     const state = app._instance.subTree.component.setupState
@@ -783,13 +784,13 @@ test('精简开户只显示必填/场景必填，长期、线上和不同结算�
 
 test('精简结算字段保留有效期控制及条件必填，不显示纯可选项，并按对公对私切换', () => {
   const { requiredStructuredFields: visible } = huifupayRequiredFields
-  const definitions = huifupayStructured.structuredDefinition('card_info').fields
+  const definitions = huifupayStructured.structuredDefinition('card_info', false, publishedForm).fields
   const publicNames = visible(definitions, { card_type: '0' }).map(f => f.name)
   assert(publicNames.includes('branch_code')); assert(!publicNames.includes('cert_type')); assert(!publicNames.includes('is_settle_default')); assert(!publicNames.includes('branch_name'))
   const privateNames = visible(definitions, { card_type: '1', cert_validity_type: '1' }).map(f => f.name)
   assert(privateNames.includes('cert_type')); assert(privateNames.includes('cert_no')); assert(privateNames.includes('cert_validity_type'))
   assert(!privateNames.includes('branch_code')); assert(!privateNames.includes('cert_end_date'))
-  const personal = visible(huifupayStructured.structuredDefinition('card_info', true).fields, { card_type: '1', cert_validity_type: '0' }, true).map(f => f.name)
+  const personal = visible(huifupayStructured.structuredDefinition('card_info', true, publishedForm).fields, { card_type: '1', cert_validity_type: '0' }, true).map(f => f.name)
   for (const name of ['cert_type', 'cert_no', 'cert_validity_type', 'cert_begin_date', 'cert_end_date', 'mp']) assert(personal.includes(name))
   assert(!personal.includes('is_settle_default'))
 })
@@ -802,15 +803,15 @@ test('公共编码与字段专属枚举隔离，自然人证件保留前导零�
   assert(!natural.some(o => o.value === '12'))
   assert(filter('00', natural[0])); assert(filter('身份证', natural[0])); assert(!filter('营业执照', natural[0]))
   assert.equal(options({ name: 'reg_name' }), undefined)
-  const saved = options({ name: 'legal_cert_type' }, 'legacy')
-  assert.equal(saved.at(-1).value, 'legacy'); assert.equal(natural.length, 15)
-  const shareholder = huifupayStructured.structuredDefinition('share_holder_info_list').fields.find(f => f.name === 'cert_type')
+  const saved = options({ name: 'legal_cert_type' }, 'UNKNOWN_CODE')
+  assert.equal(saved.at(-1).value, 'UNKNOWN_CODE'); assert.equal(natural.length, 15)
+  const shareholder = huifupayStructured.structuredDefinition('share_holder_info_list', false, publishedForm).fields.find(f => f.name === 'cert_type')
   assert(options(shareholder).some(o => o.value === '12' && o.label === '营业执照'))
   assert(!options(shareholder).some(o => o.value === '13'))
-  const ali = huifupayStructured.structuredDefinition('ali_conf_list').fields
-  const wx = huifupayStructured.structuredDefinition('wx_conf_list').fields
+  const ali = huifupayStructured.structuredDefinition('ali_conf_list', false, publishedForm).fields
+  const wx = huifupayStructured.structuredDefinition('wx_conf_list', false, publishedForm).fields
   assert.equal(options(ali.find(f => f.name === 'pay_scene')).find(o => o.value === '1').label, '线下扫码')
-  assert.equal(options(wx.find(f => f.name === 'pay_scene')).find(o => o.value === '1').label, '线下反扫')
+  assert.equal(options(wx.find(f => f.name === 'pay_scene')).find(o => o.value === '2').label, '线下公众号')
   const real = wx.find(f => f.name === 'wx_real_name_info').definition.fields
   const aliReal = ali.find(f => f.name === 'al_real_name_info').definition.fields
   assert.equal(options(real.find(f => f.name === 'cert_type')).length, 10)
@@ -1028,10 +1029,10 @@ test('进件 Anchor 在抽屉内定位，全部分组保持挂载，实例锚点
   }finally{app.unmount();preview?.unmount();global.window=oldWindow}
 })
 
-test('业务表单固定电子协议，按结算主体选择签约人，保留未知参数和历史多场景', () => {
+test('业务表单固定电子协议，按结算主体选择签约人，保留已填写参数和多场景', () => {
   const business={agreement_info:JSON.stringify({agreement_type:'1',agree_begin_date:'20200101',agreement_url:'old',custom:'keep'}),sign_user_info:JSON.stringify({type:'OTHER',name:'原签约人'}),ali_conf_list:JSON.stringify([{pay_scene:'1',fee_rate:'0.38',pay_channel_id:'old-channel'},{pay_scene:'2',fee_rate:'0.60'}]),custom:'keep'}
   const prepared=huifupayBusiness.prepareBusiness(business,{card_info:'{"card_type":"1"}'},false)
-  assert.deepEqual(JSON.parse(prepared.agreement_info),{agreement_type:'0',custom:'keep'})
+  assert.deepEqual(JSON.parse(prepared.agreement_info),{agreement_type:'0'})
   assert.equal(JSON.parse(prepared.sign_user_info).type,'LEGAL');assert.equal(prepared.ali_conf_list,business.ali_conf_list);assert.equal(prepared.custom,'keep');assert.equal(JSON.parse(business.agreement_info).agreement_type,'1')
   assert.deepEqual(huifupayBusiness.signerTypes({card_info:'{"card_type":"0"}'},false),['LEGAL','CONTACT'])
   assert.deepEqual(huifupayBusiness.signerTypes({card_info:'{"card_type":"2"}'},false),['OTHER'])
@@ -1040,7 +1041,7 @@ test('业务表单固定电子协议，按结算主体选择签约人，保留�
 })
 
 test('业务配置只展示当前条件必填字段，个人实名、经办人、金融机构分别联动', () => {
-  const definition=name=>huifupayStructured.structuredDefinition(name)
+  const definition=name=>huifupayStructured.structuredDefinition(name, false, publishedForm)
   const fields=(name,value,individual=false)=>huifupayBusiness.businessFields(definition(name).fields,name,value,{},individual).map(f=>f.name)
   assert.deepEqual(fields('sign_user_info',{type:'LEGAL'}),['type','mobile_no'])
   assert.deepEqual(fields('sign_user_info',{type:'CONTACT'}),['type','cert_no'])
@@ -1059,16 +1060,16 @@ test('业务配置只展示当前条件必填字段，个人实名、经办人�
 
 test('展开业务表单提交前校验简称、签约人、支付场景、实名条件，草稿准备不要求填全', () => {
   const model={short_name:'测试',sign_user_info:'{"type":"LEGAL","mobile_no":"13800000000"}',ali_conf_list:'[{"pay_scene":"1","fee_rate":"0.38","is_check_real_name":"N"}]'}
-  assert.equal(JSON.parse(huifupayBusiness.validateBusinessForm(model,{},false).agreement_info).agreement_type,'0')
-  assert.doesNotThrow(()=>huifupayBusiness.validateBusinessForm({...model,short_name:'一二三四五六七八九十'},{},false))
-  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,short_name:''},{},false),/商户简称/)
-  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,sign_user_info:'{"type":"LEGAL"}'},{},false),/手机号/)
-  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,ali_conf_list:'[{"fee_rate":"0.38"}]'},{},false),/支付场景/)
-  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,ali_conf_list:'[{"pay_scene":"1","fee_rate":"0.38","is_check_real_name":"Y"}]'},{},false),/实名认证/)
+  assert.equal(JSON.parse(huifupayBusiness.validateBusinessForm(model,{},false, publishedForm).agreement_info).agreement_type,'0')
+  assert.doesNotThrow(()=>huifupayBusiness.validateBusinessForm({...model,short_name:'一二三四五六七八九十'},{},false, publishedForm))
+  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,short_name:''},{},false, publishedForm),/商户简称/)
+  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,sign_user_info:'{"type":"LEGAL"}'},{},false, publishedForm),/手机号/)
+  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,ali_conf_list:'[{"fee_rate":"0.38"}]'},{},false, publishedForm),/支付场景/)
+  assert.throws(()=>huifupayBusiness.validateBusinessForm({...model,ali_conf_list:'[{"pay_scene":"1","fee_rate":"0.38","is_check_real_name":"Y"}]'},{},false, publishedForm),/实名认证/)
   assert.doesNotThrow(()=>huifupayBusiness.prepareBusiness({}, {},true))
 })
 
-test('多选场景逐项生成渠道数组，保留默认顺序、独立费率及历史扩展配置', () => {
+test('多选场景逐项生成渠道数组，保留默认顺序、独立费率及扩展配置', () => {
   const original=[{pay_scene:'2',fee_rate:'0.60',pay_channel_id:'old'},{pay_scene:'1',fee_rate:'0.38',mcc:'0743'}]
   const selected=huifupayBusiness.selectBusinessScenes(original,['1','2','3'])
   assert.deepEqual(selected.slice(0,2),original);assert.deepEqual(selected[2],{pay_scene:'3',is_check_real_name:'N'})
@@ -1077,8 +1078,8 @@ test('多选场景逐项生成渠道数组，保留默认顺序、独立费率�
   assert.deepEqual(huifupayBusiness.selectBusinessScenes([original[0]],['2','1'],drafts),original)
   assert.deepEqual(huifupayBusiness.selectBusinessScenes(original,[]),[])
   assert.deepEqual(huifupayBusiness.selectBusinessScenes([{is_check_real_name:'N'}],['1']),[{pay_scene:'1',is_check_real_name:'N'}])
-  const unknown={fee_rate:'0.40',legacy:'keep'}
-  assert.deepEqual(huifupayBusiness.selectBusinessScenes([unknown],[]),[unknown])
+  const unknown={fee_rate:'0.40',custom:'keep'}
+  assert.deepEqual(huifupayBusiness.selectBusinessScenes([unknown],[]),[])
 })
 
 test('场景复选框回显多场景，取消后再选恢复资料，过期字段更新不写入其他场景', async () => {
@@ -1089,17 +1090,17 @@ test('场景复选框回显多场景，取消后再选恢复资料，过期字�
   component.render=()=>null
   const node=type=>({type,children:[]})
   const renderer=Vue.createRenderer({createElement:node,createText:node,createComment:node,setText(){},setElementText(){},patchProp(){},insert(n,p){p.children.push(n)},remove(){},parentNode:()=>null,nextSibling:()=>null})
-  const props=Vue.reactive({name:'wx_conf_list',definition:huifupayStructured.structuredDefinition('wx_conf_list'),modelValue:JSON.stringify([{pay_scene:'5',fee_rate:'0.60',mcc:'0743'},{pay_scene:'1',fee_rate:'0.38',mcc:'5411'}]),basic:{},uploadMaterial(){}})
+  const props=Vue.reactive({name:'wx_conf_list',definition:huifupayStructured.structuredDefinition('wx_conf_list', false, publishedForm),modelValue:JSON.stringify([{pay_scene:'5',fee_rate:'0.60',mcc:'0743'},{pay_scene:'2',fee_rate:'0.38',mcc:'5411'}]),basic:{},uploadMaterial(){}})
   const app=renderer.createApp({render:()=>Vue.h(component,{...props,'onUpdate:modelValue':value=>props.modelValue=value})});app.mount(node('root'))
   try {
     const state=app._instance.subTree.component.setupState
-    assert.deepEqual(state.selectedScenes,['5','1']);assert.ok(!state.visibleFields(state.entries[0]).some(f=>f.name==='pay_scene'))
+    assert.deepEqual(state.selectedScenes,['5','2']);assert.ok(!state.visibleFields(state.entries[0]).some(f=>f.name==='pay_scene'))
     const oldKey=state.entryKey(state.entries[0],0)
-    state.selectScenes(['1']);await Vue.nextTick();assert.equal(JSON.parse(props.modelValue)[0].fee_rate,'0.38')
-    state.change(oldKey,{pay_scene:'5',fee_rate:'999'});await Vue.nextTick();assert.equal(JSON.parse(props.modelValue)[0].pay_scene,'1')
-    state.selectScenes(['1','5','4']);await Vue.nextTick()
+    state.selectScenes(['2']);await Vue.nextTick();assert.equal(JSON.parse(props.modelValue)[0].fee_rate,'0.38')
+    state.change(oldKey,{pay_scene:'5',fee_rate:'999'});await Vue.nextTick();assert.equal(JSON.parse(props.modelValue)[0].pay_scene,'2')
+    state.selectScenes(['2','5','4']);await Vue.nextTick()
     const entries=JSON.parse(props.modelValue);assert.equal(entries[1].fee_rate,'0.60');assert.equal(entries[1].mcc,'0743');assert.equal(entries[2].fee_rate,undefined)
-    assert.deepEqual(state.selectedScenes,['1','5','4'])
+    assert.deepEqual(state.selectedScenes,['2','5','4'])
   }finally{app.unmount()}
 })
 
@@ -1107,16 +1108,16 @@ test('新进件限制微信与支付宝场景，微信商户配置按公众号�
   assert.deepEqual(huifupayBusiness.supportedBusinessScenes('wx_conf_list'),['2','3','4','5'])
   assert.deepEqual(huifupayBusiness.supportedBusinessScenes('ali_conf_list'),['1','2'])
   const business={wx_conf_list:JSON.stringify([{pay_scene:'2',fee_rate:'0.60'},{pay_scene:'5',fee_rate:'0.60'}])}
-  const fields=huifupayBusiness.wechatMerchantFields(business)
+  const fields=huifupayBusiness.wechatMerchantFields(business, publishedForm)
   assert.ok(fields.some(f=>f.name==='wx_woa_app_id'&&f.required));assert.ok(fields.some(f=>f.name==='wx_applet_app_id'&&f.required))
   assert.ok(fields.some(f=>f.name==='wx_woa_secret'&&f.kind==='password'&&!f.required))
   const config={wx_woa_app_id:'wx1111111111111111',wx_woa_path:'https://merchant.example/pay/',wx_applet_app_id:'wx2222222222222222'}
-  assert.doesNotThrow(()=>huifupayBusiness.validateWechatMerchantConfig(config,business))
-  assert.throws(()=>huifupayBusiness.validateWechatMerchantConfig({},business),/AppID/)
-  assert.throws(()=>huifupayBusiness.validateWechatMerchantConfig({...config,wx_woa_path:'https://merchant.example/pay?token=x'},business),/授权目录/)
-  assert.deepEqual(huifupayBusiness.wechatMerchantFields({wx_conf_list:'[{"pay_scene":"3"}]'}).filter(f=>f.required).map(f=>f.name),['wx_applet_app_id'])
+  assert.doesNotThrow(()=>huifupayBusiness.validateWechatMerchantConfig(config,business, publishedForm))
+  assert.throws(()=>huifupayBusiness.validateWechatMerchantConfig({},business, publishedForm),/AppID/)
+  assert.throws(()=>huifupayBusiness.validateWechatMerchantConfig({...config,wx_woa_path:'https://merchant.example/pay?token=x'},business, publishedForm),/授权目录/)
+  assert.deepEqual(huifupayBusiness.wechatMerchantFields({wx_conf_list:'[{"pay_scene":"3"}]'}, publishedForm).filter(f=>f.required).map(f=>f.name),['wx_applet_app_id'])
   const invalid={short_name:'测试',sign_user_info:'{"type":"LEGAL","mobile_no":"13800000000"}',wx_conf_list:'[{"pay_scene":"1","fee_rate":"0.38","mcc":"5411"}]'}
-  assert.throws(()=>huifupayBusiness.validateBusinessForm(invalid,{},false),/仅支持/)
+  assert.throws(()=>huifupayBusiness.validateBusinessForm(invalid,{},false, publishedForm),/仅支持/)
 })
 
 test('完整进件 JSON 控制嵌套字段与微信控件，配置缺失不回退为当前模板', () => {
@@ -1125,11 +1126,61 @@ test('完整进件 JSON 控制嵌套字段与微信控件，配置缺失不回�
   business.definition.fields.find(field=>field.name==='fee_rate').label='配置中的微信费率'
   const configured=huifupayStructured.structuredDefinition('wx_conf_list',false,schema)
   assert.equal(configured.fields.find(field=>field.name==='fee_rate').label,'配置中的微信费率')
-  assert.notEqual(huifupayStructured.structuredDefinition('wx_conf_list').fields.find(field=>field.name==='fee_rate').label,'配置中的微信费率')
+  assert.notEqual(huifupayStructured.structuredDefinition('wx_conf_list', false, publishedForm).fields.find(field=>field.name==='fee_rate').label,'配置中的微信费率')
   const card=schema.ENT.find(field=>field.name==='card_info')
   assert.ok(card.definition.fields.some(field=>field.name==='card_no'))
   const wx=schema.WX_MERCHANT.find(field=>field.name==='wx_woa_app_id');wx.label='配置中的公众号 AppID'
   assert.ok(huifupayBusiness.wechatMerchantFields({wx_conf_list:'[{"pay_scene":"2"}]'},schema).some(field=>field.label==='配置中的公众号 AppID'))
   assert.equal(huifupayStructured.structuredDefinition('nonexistent',false,schema),undefined)
   assert.ok(schema.REALNAME.WX.length>0);assert.ok(schema.REALNAME.ALI.length>0)
+})
+
+const complaintUtils = evaluate(fs.readFileSync(path.join(__dirname, '../utils/complaint.ts'), 'utf8'), {})
+test('客诉三种来源独立标记，时间可读，微信 Base64 与 HTTPS 凭证分别处理', () => {
+  assert.deepEqual(complaintUtils.complaintSources.map(s => s.key), ['WECHAT', 'ALIPAY', 'HOTLINE_400'])
+  assert.equal(complaintUtils.channelLabel('HOTLINE_400', '6'), '已回复')
+  assert.equal(complaintUtils.channelLabel('ALIPAY', 'A-OVERDUE'), '超时未处理')
+  assert.match(complaintUtils.complaintTime(1796739379745), /2026/)
+  assert.deepEqual(complaintUtils.complaintMedia({ complaint_media_list: '[{"media_url":"[\\"https://example.com/proof\\"]"}]', attachment_list: '["javascript:alert(1)","https://example.com/proof"]' }), ['https://example.com/proof'])
+  assert.match(complaintUtils.pictureData('/9j/AAAA'), /^data:image\/jpeg;base64,/)
+  assert.throws(() => complaintUtils.pictureData('<svg onload="alert(1)">'), /格式异常/)
+})
+test('客诉双端 API 只使用宿主请求和权限范围，举证上传使用独立接口', async () => {
+  const { createComplaintApi } = evaluate(fs.readFileSync(path.join(__dirname, '../utils/createComplaintApi.ts'), 'utf8'), {})
+  const calls = [], request = { request: async (...args) => { calls.push(args); return {} } }
+  const merchant = createComplaintApi(request, '/api/mch/complaints'), manager = createComplaintApi(request, '/api/complaints')
+  await merchant.list({ sourceType: 'WECHAT' }); await manager.action(12, 'reply', { requestKey: 'fixed-key', content: '回复' })
+  assert.equal(calls[0][0].url, '/api/mch/complaints'); assert.equal(calls[0][0].params.sourceType, 'WECHAT')
+  assert.equal(calls[1][0].url, '/api/complaints/12/reply'); assert.equal(calls[1][0].method, 'POST')
+  assert.equal(calls[1][0].data.requestKey, 'fixed-key')
+})
+test('客诉页面隔离迟到的列表和详情响应，失败不会展示成功提示', async () => {
+  const { descriptor } = parse(fs.readFileSync(path.join(__dirname, '../components/complaint/ComplaintPage.vue'), 'utf8'))
+  const errors = [], successes = []
+  const component = evaluate(compileScript(descriptor, { id: 'complaint-test' }).content, {
+    vue: Vue, dayjs: appRequire('dayjs'), 'ant-design-vue': { message: { error: m => errors.push(m), success: m => successes.push(m) } },
+    '../IdentitySelect/IdentitySelect.vue': { render: () => null }, '../JeepayTable/JeepayTable.vue': { render: () => null }, '../../utils/complaint': complaintUtils,
+  }).default
+  component.render = () => null
+  const node = type => ({ type, children: [] })
+  const renderer = Vue.createRenderer({ createElement: node, createText: node, createComment: node, setText() {}, setElementText() {}, patchProp() {}, insert(n, p) { p.children.push(n) }, remove() {}, parentNode: () => null, nextSibling: () => null })
+  const pending = [], details = []
+  const api = { options: async () => ({ enabled: true }), list: params => new Promise(resolve => pending.push({ params, resolve })), detail: id => new Promise(resolve => details.push({ id, resolve })), action: async () => ({ id: 8, state: 'FAILED', errorDesc: '权限未开通' }) }
+  const app = renderer.createApp(component, { api, canAccess: () => true, manager: true }); app.mount(node('root'))
+  try {
+    await new Promise(resolve => setImmediate(resolve)); const state = app._instance.setupState
+    state.source = 'ALIPAY'; state.tabChanged(); await Vue.nextTick()
+    assert.equal(pending[1].params.sourceType, 'ALIPAY')
+    pending[1].resolve({ records: [{ id: 2 }], total: 1 }); await new Promise(resolve => setImmediate(resolve))
+    pending[0].resolve({ records: [{ id: 1 }], total: 1 }); await new Promise(resolve => setImmediate(resolve)); assert.equal(state.rows[0].id, 2)
+    const first = state.show(1), second = state.show(2); details[1].resolve({ id: 2, sourceType: 'WECHAT' }); await second
+    details[0].resolve({ id: 1 }); await first; assert.equal(state.detail.id, 2)
+    const action = state.channelAction('reply'); await new Promise(resolve => setImmediate(resolve)); details[2].resolve({ id: 2 }); await action
+    assert.equal(successes.length, 0); assert.match(errors.at(-1), /权限未开通/)
+  } finally { app.unmount() }
+})
+
+test('全新进件不使用静态或旧版表单回退，微信配置必须来自支付接口', () => {
+  assert.equal(huifupayStructured.structuredDefinition('wx_conf_list'), undefined)
+  assert.throws(() => huifupayBusiness.wechatMerchantFields({ wx_conf_list: '[{"pay_scene":"2"}]' }), /缺少微信商户配置定义/)
 })

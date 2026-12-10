@@ -56,18 +56,13 @@ class ApplymentIntegrationTest {
         db.execute("CREATE TABLE t_mch_info(mch_no VARCHAR(64) PRIMARY KEY,mch_name VARCHAR(64),isv_no VARCHAR(64),type INT,state INT)");
         db.execute("CREATE TABLE t_isv_info(isv_no VARCHAR(64) PRIMARY KEY,state INT)");
         db.execute("CREATE TABLE t_mch_app(app_id VARCHAR(64) PRIMARY KEY,app_name VARCHAR(64),mch_no VARCHAR(64),state INT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-        db.execute("CREATE TABLE t_pay_interface_define(if_code VARCHAR(20) PRIMARY KEY,state INT,if_name VARCHAR(64),icon VARCHAR(255),bg_color VARCHAR(32),is_isv_mode INT DEFAULT 1)");
         db.execute("CREATE TABLE t_pay_interface_config(id BIGINT AUTO_INCREMENT PRIMARY KEY,info_type INT,info_id VARCHAR(64),if_code VARCHAR(20),if_params VARCHAR(4096),if_rate DECIMAL(20,6),state INT,created_uid BIGINT,created_by VARCHAR(64),updated_uid BIGINT,updated_by VARCHAR(64),UNIQUE(info_type,info_id,if_code))");
         db.execute("CREATE TABLE t_sys_entitlement(ent_id VARCHAR(64),ent_name VARCHAR(32),menu_icon VARCHAR(32),menu_uri VARCHAR(128),component_name VARCHAR(32),ent_type VARCHAR(2),quick_jump INT,state INT,pid VARCHAR(32),ent_sort INT,sys_type VARCHAR(8),created_at TIMESTAMP,updated_at TIMESTAMP,PRIMARY KEY(ent_id,sys_type))");
-        String migration=Files.readString(Path.of("../docs/sql/channel-huifupay-applyment.sql")).replaceAll("(?m)^--.*$","");
-        for(String sql:migration.split(";"))if(!sql.isBlank())db.execute(sql);
-        for(String sql:Files.readString(Path.of("../docs/sql/applyment-refactor.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
-        for(String sql:Files.readString(Path.of("../docs/sql/applyment-account-reuse.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
-        for(String sql:Files.readString(Path.of("../docs/sql/applyment-app-independent.sql")).replaceAll("(?m)^--.*$","").split(";"))if(!sql.isBlank())db.execute(sql);
+        com.jeequan.jeepay.pay.support.InitSqlTestSupport.create(db,"t_pay_interface_define","t_mch_applyment","t_mch_applyment_revision","t_mch_applyment_log","t_mch_applyment_material","t_mch_applyment_app_binding","t_mch_applyment_task","t_mch_applyment_outbox","t_mch_applyment_realname");
         db.update("INSERT INTO t_isv_info VALUES ('I1',1)");
         db.update("INSERT INTO t_mch_info VALUES ('M1','测试商户','I1',2,1),('M2','其他商户','I1',2,1)");
         db.update("INSERT INTO t_mch_app(app_id,app_name,mch_no,state) VALUES ('APP1','应用一','M1',1),('APP2','应用二','M1',1),('OTHER','其他应用','M2',1)");
-        db.update("INSERT INTO t_pay_interface_define(if_code,state) VALUES ('huifupay',1)");
+        db.update("INSERT INTO t_pay_interface_define(if_code,if_name,way_codes,state) VALUES ('huifupay','汇付斗拱','[]',1)");
         db.update("UPDATE t_pay_interface_define SET is_support_applyment=1,applyment_version=?,applyment_params=? WHERE if_code='huifupay'",HuifupayApplymentSchema.VERSION,Files.readString(Path.of("../docs/channel/huifupay/applyment-form.json")));
         db.update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,state) VALUES (1,'I1','huifupay',?,1)","{\"sysId\":\"isv-test\",\"productId\":\"product-test\",\"privateKey\":\"test-only\",\"huifuPublicKey\":\"test-only\"}");
     }
@@ -101,10 +96,11 @@ class ApplymentIntegrationTest {
     JSONObject ready() {
         var row=create();service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',busi_state='OPENED',sign_state='SIGNED',channel_mch_no='HF-TEST' WHERE id=?",row.getLongValue("id"));return service.internal(row.getLongValue("id"));
     }
-    @Test void migrationIsRepeatable() throws Exception {
-        String sql=Files.readString(Path.of("../docs/sql/channel-huifupay-applyment.sql")).replaceAll("(?m)^--.*$","");
-        for(String statement:sql.split(";"))if(!statement.isBlank())service.repository().jdbc().execute(statement);
-        assertEquals(22,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_sys_entitlement",Integer.class));
+    @Test void freshDefinitionsRequireCompletePublishedFormsAndRevisionSnapshots() {
+        JSONObject schema=service.configuredTemplate("huifupay");schema.remove("REALNAME");
+        assertThrows(BizException.class,()->ApplymentDefinition.validate("huifupay",schema.toJSONString(),"incomplete-v1"));
+        JSONObject row=create();
+        assertThrows(org.springframework.dao.DataAccessException.class,()->service.repository().jdbc().update("UPDATE t_mch_applyment_revision SET schema_snapshot=NULL WHERE applyment_id=?",row.getLongValue("id")));
     }
     @Test void tenantCannotCreateReadOrUpdateAnotherMerchantsApplication() {
         assertThrows(BizException.class,()->service.save(null,request("OTHER"),merchant));
@@ -552,10 +548,10 @@ class ApplymentIntegrationTest {
         assertThrows(BizException.class,()->realNames.load(1,manager));
     }
     @Test void definitionSnapshotsRemainStableAndCatalogUsesMerchantScope() {
-        JSONObject schema=ApplymentDefinition.builtin("huifupay");schema.put("version","v2");schema.getJSONArray("ENT").getJSONObject(0).put("label","历史版本字段");
+        JSONObject schema=service.configuredTemplate("huifupay");schema.put("version","v2");schema.getJSONArray("ENT").getJSONObject(0).put("label","已保存版本字段");
         service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params=?,applyment_version='v2',if_name='汇付斗拱' WHERE if_code='huifupay'",schema.toJSONString());
         JSONObject req=request("APP1");req.put("schemaVersion","v2");req.put("ifCode","huifupay");JSONObject row=service.save(null,req,merchant);
-        assertEquals("历史版本字段",service.schema("huifupay",row.getLongValue("id"),merchant).getJSONArray("ENT").getJSONObject(0).getString("label"));
+        assertEquals("已保存版本字段",service.schema("huifupay",row.getLongValue("id"),merchant).getJSONArray("ENT").getJSONObject(0).getString("label"));
         schema.getJSONArray("ENT").getJSONObject(0).put("label","新版字段");schema.put("version","v3");service.repository().jdbc().update("UPDATE t_pay_interface_define SET applyment_params=?,applyment_version='v3' WHERE if_code='huifupay'",schema.toJSONString());
         assertEquals("v2",service.schema("huifupay",row.getLongValue("id"),merchant).getString("version"));
         assertEquals("v3",service.schema("huifupay",null,merchant).getString("version"));
@@ -566,7 +562,7 @@ class ApplymentIntegrationTest {
         filters.clear();filters.put("mchName","测试");filters.put("basicState","DRAFT");assertEquals(1L,service.list(manager,1,filters).getLongValue("total"));
         filters.put("basicState","APPROVED");assertEquals(0L,service.list(manager,1,filters).getLongValue("total"));
     }
-    @Test void configuredFormsAreAuthoritativeButCannotChangeProtocolAndOldSnapshotsStayFrozen() {
+    @Test void configuredFormsAreAuthoritativeButCannotChangeProtocolAndSavedSnapshotsStayFrozen() {
         JSONObject before=service.configuredTemplate("huifupay");
         assertNotNull(before.getJSONArray("WX_MERCHANT"));assertNotNull(before.getJSONObject("REALNAME"));
         JSONObject nested=before.getJSONArray("BUSINESS").stream().map(item->(JSONObject)item).filter(field->"wx_conf_list".equals(field.getString("name"))).findFirst().orElseThrow().getJSONObject("definition");
@@ -585,7 +581,7 @@ class ApplymentIntegrationTest {
     }
 
     @Test void presentationSchemaCannotWeakenChannelContractOrInventAdapters() {
-        JSONObject schema=ApplymentDefinition.builtin("huifupay");
+        JSONObject schema=service.configuredTemplate("huifupay");
         assertThrows(BizException.class,()->ApplymentDefinition.validate("wxpay",schema.toJSONString(),"v1"));
         JSONObject first=schema.getJSONArray("ENT").getJSONObject(0);first.put("group","分组测试");
         assertEquals("分组测试",ApplymentDefinition.validate("huifupay",schema.toJSONString(),"v1").getJSONArray("ENT").getJSONObject(0).getString("group"));
@@ -607,7 +603,7 @@ class ApplymentIntegrationTest {
         JSONObject linked=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant);long id=linked.getLongValue("id");assertNotEquals(sourceId,id);assertEquals(sourceId,linked.getLongValue("sourceApplymentId"));assertEquals("APP2",linked.getString("appId"));assertEquals("APP1",service.internal(sourceId).getString("appId"));assertEquals(source.getLongValue("version"),service.internal(sourceId).getLongValue("version"));
         assertEquals("SUCCESS",linked.getString("configState"));assertEquals("NOT_READY",service.internal(sourceId).getString("configState"));
         var cfg=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP2'");assertEquals(0,cfg.getIntValue("state"));assertEquals("HF-TEST",JSON.parseObject(cfg.getString("ifParams")).getString("huifuId"));
-        assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));assertNull(service.internal(id).get("channelAccountSlot"));assertNull(service.internal(id).get("basicApplyNo"));assertNull(service.internal(id).get("busiApplyNo"));
+        assertNull(service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'"));assertNull(service.internal(id).get("basicApplyNo"));assertNull(service.internal(id).get("busiApplyNo"));
         assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task",Integer.class));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_revision WHERE applyment_id=?",Integer.class,id));assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_material WHERE applyment_id=?",Integer.class,id));assertEquals(id,service.repository().one("SELECT applyment_id FROM t_mch_applyment_outbox").getLongValue("applymentId"));
         assertEquals(id,service.channels("APP2",merchant).get(0).getLongValue("existingId"));assertEquals("CONTINUE",service.channels("APP2",merchant).get(0).getString("operation"));
     }
@@ -677,7 +673,7 @@ class ApplymentIntegrationTest {
         long id=configs.reuse(sourceId,"APP2",reuseCommand(sourceId,merchant),merchant).getLongValue("id");service.repository().jdbc().update("UPDATE t_mch_applyment SET channel_mch_no='CHANGED' WHERE id=?",sourceId);assertTrue(service.detail(id,merchant).getBooleanValue("sourceChanged"));assertThrows(BizException.class,()->configs.sync(id,new JSONObject(),manager));assertEquals("HF-TEST",JSON.parseObject(service.repository().one("SELECT if_params FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP2'").getString("ifParams")).getString("huifuId"));
     }
     @Test void closingUnsubmittedOriginalReleasesAccountSlotForNewApplication() {
-        JSONObject row=create(),command=new JSONObject();command.put("version",row.getLongValue("version"));service.command(row.getLongValue("id"),"CLOSE",command,merchant);assertNull(service.internal(row.getLongValue("id")).get("channelAccountSlot"));assertTrue(service.channels("APP2",merchant).get(0).getBooleanValue("available"));assertNotNull(service.save(null,request("APP2"),merchant));
+        JSONObject row=create(),command=new JSONObject();command.put("version",row.getLongValue("version"));service.command(row.getLongValue("id"),"CLOSE",command,merchant);assertNull(service.internal(row.getLongValue("id")).get("activeSlot"));assertTrue(service.channels("APP2",merchant).get(0).getBooleanValue("available"));assertNotNull(service.save(null,request("APP2"),merchant));
     }
 
 }

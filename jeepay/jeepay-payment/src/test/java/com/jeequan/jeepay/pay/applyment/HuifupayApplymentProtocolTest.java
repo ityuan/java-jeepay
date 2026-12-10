@@ -45,7 +45,7 @@ class HuifupayApplymentProtocolTest {
         var invalid=JSON.parseObject("{\"agreement_info\":\"[]\"}");
         assertThrows(RuntimeException.class,()->HuifupayApplymentSchema.normalize("BUSINESS",invalid,false));
         assertTrue(HuifupayApplymentSchema.schema().getJSONArray("ENT").stream().anyMatch(f->((JSONObject)f).getString("name").equals("license_pic")));
-        assertEquals("huifupay-merchant-20261208",HuifupayApplymentSchema.VERSION);
+        assertEquals("huifupay-form-v1",HuifupayApplymentSchema.VERSION);
     }
     @Test void multipartIncludesSignedDataAndFileBytesAndVerifiesResponse() throws Exception {
         var gen=KeyPairGenerator.getInstance("RSA");gen.initialize(2048);var pair=gen.generateKeyPair();

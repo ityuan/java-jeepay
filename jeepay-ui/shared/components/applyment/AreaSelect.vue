@@ -10,7 +10,7 @@ const options = computed(() => {
   const result = areaOptions[props.kind].filter(item =>
     (props.kind === 'province' || !props.province || item.province === props.province) &&
     (props.kind !== 'district' || !props.city || item.city === props.city))
-  // 历史编码不在当前快照或父级范围时仍显示原值，不擅自覆盖。
+  // 渠道编码不在当前字典或父级范围时仍显示原值，不擅自覆盖。
   if (props.value && !result.some(item => item.value === props.value)) {
     const saved = areaOptions[props.kind].find(item => item.value === props.value)
     return [...result, saved || { value: props.value, label: `原编码（${props.value}）`, searchText: props.value }]

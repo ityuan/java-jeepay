@@ -8,7 +8,7 @@ export function getFieldEnumOptions(field: any, saved?: any, fallback?: EnumOpti
   }
   const source: EnumOption[] | undefined = field.options || shared[field.name] || fallback
   if (!source?.length) return undefined
-  // 提交原始编码，不改写未知的历史值，不默认选中第一项。
+  // 提交原始编码，不改写当前未识别的渠道编码，不默认选中第一项。
   const options = source.map(item => ({ ...item }))
   if (saved !== undefined && saved !== null && saved !== '' && !options.some(item => item.value === saved)) options.push({ value: saved, label: `原编码（${saved}）` })
   return options

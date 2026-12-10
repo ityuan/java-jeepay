@@ -213,6 +213,14 @@ Jeepay 已提供 Java、Python SDK，以及 PHP 对接 Demo：
 
 - 微信客服咨询：<https://work.weixin.qq.com/kfid/kfc6de0edce151ee062>
 
+### 数据库初始化
+
+全新空数据库只执行 `docs/sql/init.sql` 一次，即创建全部 36 张业务／管理表及基础配置，包含汇付支付、进件、实名和客诉功能。无需额外补丁或表单发布 SQL。初始化不包含真实商户、密钥和交易数据；执行后再配置服务商、商户、应用和公网网关。
+
+```bash
+mysql -h 127.0.0.1 -P 3306 -u root -p jeepaydb < docs/sql/init.sql
+```
+
 ### 本地后端一键管理
 
 在本目录运行 `./dev.sh start`、`./dev.sh status`、`./dev.sh stop`。源码或公共配置修改后使用 `./dev.sh restart --build`；可指定 `manager`、`merchant`、`payment` 单独启停。脚本管理本项目的 JAR 进程，不接管 IDE 进程或其他项目。

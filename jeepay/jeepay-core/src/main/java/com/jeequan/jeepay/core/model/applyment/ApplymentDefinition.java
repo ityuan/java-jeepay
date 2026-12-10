@@ -30,12 +30,6 @@ public final class ApplymentDefinition {
             for(Object child:object.values())protocolOptionLabels(child);
         } else if(value instanceof JSONArray array)for(Object child:array)protocolOptionLabels(child);
     }
-    public static JSONObject legacy(String version) {
-        if(!"huifupay-merchant-20261208".equals(version))throw new BizException("历史表单快照缺失，请由运营恢复对应版本，不能套用新版表单");
-        try(var in=ApplymentDefinition.class.getResourceAsStream("/applyment/history/huifupay-merchant-20261208.json")) {
-            JSONObject result=JSON.parseObject(new String(java.util.Objects.requireNonNull(in).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));result.put("version",version);return result;
-        }catch(Exception e){throw new BizException("历史表单定义不可用");}
-    }
     public static JSONObject validate(String code,String json,String version) {
         if(version==null||!version.matches("[A-Za-z0-9._-]{1,64}"))throw new BizException("请填写有效的进件表单版本");
         if(json==null||json.isBlank())throw new BizException("请先在支付接口中配置进件表单 JSON，不能使用静态模板回退");
@@ -43,14 +37,13 @@ public final class ApplymentDefinition {
         JSONObject input;
         try{input=JSON.parseObject(json);}catch(Exception e){throw new BizException("进件表单须为 JSON 对象");}
         if(input==null||!Set.of("ENT","INDV","BUSINESS","REALNAME","WX_MERCHANT","version").containsAll(input.keySet()))throw new BizException("不支持的表单定义属性");
-        boolean complete=input.containsKey("REALNAME")||input.containsKey("WX_MERCHANT")||version.startsWith("huifupay-form-");
-        if(complete&&(!input.containsKey("REALNAME")||!input.containsKey("WX_MERCHANT")))throw new BizException("完整进件配置须包含 REALNAME 和 WX_MERCHANT");
+        if(!input.keySet().containsAll(Set.of("ENT","INDV","BUSINESS","REALNAME","WX_MERCHANT")))throw new BizException("进件配置须完整包含 ENT、INDV、BUSINESS、REALNAME 和 WX_MERCHANT");
         JSONObject base=builtin(code),result=new JSONObject(true);
-        for(String type:List.of("ENT","INDV","BUSINESS"))result.put(type,validateFields(input.getJSONArray(type),base.getJSONArray(type),complete));
+        for(String type:List.of("ENT","INDV","BUSINESS"))result.put(type,validateFields(input.getJSONArray(type),base.getJSONArray(type)));
         if(input.containsKey("REALNAME")) {
             JSONObject names=input.getJSONObject("REALNAME"),clean=new JSONObject();
             if(names==null||!Set.of("WX","ALI").equals(names.keySet()))throw new BizException("实名表单需完整包含 WX 和 ALI");
-            for(String channel:List.of("WX","ALI"))clean.put(channel,validateFields(names.getJSONArray(channel),HuifupayRealNameSchema.fields(channel),complete));
+            for(String channel:List.of("WX","ALI"))clean.put(channel,validateFields(names.getJSONArray(channel),HuifupayRealNameSchema.fields(channel)));
             result.put("REALNAME",clean);
         }
         if(input.containsKey("WX_MERCHANT")) {
@@ -73,7 +66,17 @@ public final class ApplymentDefinition {
         }
         result.put("version",version);return result;
     }
-    private static JSONArray validateFields(JSONArray input,JSONArray canonical,boolean complete) {
+    /** Compare normalized content: formatting and JSON object key order are not form changes. */
+    public static JSONObject validateUpdate(String code, String json, String version, String oldJson, String oldVersion) {
+        JSONObject schema = validate(code, json, version);
+        if (oldJson != null && Objects.equals(oldVersion, version)
+                && !validate(code, oldJson, oldVersion).equals(schema)) {
+            throw new BizException("表单定义已变更，请递增表单版本");
+        }
+        return schema;
+    }
+
+    private static JSONArray validateFields(JSONArray input,JSONArray canonical) {
         if(input==null||input.size()!=canonical.size())throw new BizException("请完整保留渠道字段；字段协议与必填校验由服务端维护");
         Map<String,JSONObject> base=new HashMap<>();for(int i=0;i<canonical.size();i++)base.put(canonical.getJSONObject(i).getString("name"),canonical.getJSONObject(i));
         JSONArray clean=new JSONArray();
@@ -84,8 +87,8 @@ public final class ApplymentDefinition {
             JSONObject result=JSON.parseObject(contract.toJSONString());
             for(String key:List.of("name","required","condition","maxLength","kind","jsonType","valueFormat","fileType","fileTypeByField"))
                 if(field.containsKey(key)&&!Objects.equals(field.get(key),contract.get(key)))throw new BizException("渠道字段协议不可通过页面修改："+field.getString("name")+"."+key);
-            if(complete&&contract.containsKey("definition")&&!field.containsKey("definition"))throw new BizException("请在 JSON 中完整配置嵌套字段："+field.getString("name"));
-            if(complete&&contract.containsKey("options")&&!field.containsKey("options"))throw new BizException("请在 JSON 中完整配置字段选项："+field.getString("name"));
+            if(contract.containsKey("definition")&&!field.containsKey("definition"))throw new BizException("请在 JSON 中完整配置嵌套字段："+field.getString("name"));
+            if(contract.containsKey("options")&&!field.containsKey("options"))throw new BizException("请在 JSON 中完整配置字段选项："+field.getString("name"));
             validateText(field);
             for(String key:List.of("label","description","group"))if(field.containsKey(key))result.put(key,field.get(key));
             if(field.containsKey("options")) {
@@ -102,7 +105,7 @@ public final class ApplymentDefinition {
             if(field.containsKey("definition")) {
                 JSONObject definition=field.getJSONObject("definition"),expected=contract.getJSONObject("definition");
                 if(expected==null||definition==null||!Objects.equals(expected.getString("type"),definition.getString("type"))||!Set.of("label","type","fields").containsAll(definition.keySet()))throw new BizException("嵌套表单定义无效");
-                JSONObject nested=new JSONObject();nested.put("type",expected.getString("type"));nested.put("label",definition.getString("label"));nested.put("fields",validateFields(definition.getJSONArray("fields"),expected.getJSONArray("fields"),complete));result.put("definition",nested);
+                JSONObject nested=new JSONObject();nested.put("type",expected.getString("type"));nested.put("label",definition.getString("label"));nested.put("fields",validateFields(definition.getJSONArray("fields"),expected.getJSONArray("fields")));result.put("definition",nested);
             }
             clean.add(result);
         }

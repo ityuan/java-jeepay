@@ -21,12 +21,6 @@ public final class HuifupayRealNameSchema {
         if (fields == null) throw new BizException("不支持的实名认证渠道");
         return JSON.parseArray(fields.toJSONString());
     }
-    /** 仅用于未携带实名展示快照的旧进件，不参与新进件模板发布。 */
-    public static JSONArray legacyFields(String channel) {
-        try(var in=HuifupayRealNameSchema.class.getResourceAsStream("/applyment/history/huifupay-realname-20261208.json")) {
-            return JSON.parseObject(new String(Objects.requireNonNull(in).readAllBytes(),StandardCharsets.UTF_8)).getJSONArray(channel);
-        }catch(Exception e){throw new BizException("历史实名表单不可用");}
-    }
     public static JSONObject normalize(String channel, JSONObject input, UnaryOperator<String> material) {
         if (input == null || input.toJSONString().length() > 65536) throw new BizException("实名资料为空或过大");
         return object(fields(channel), input, material, "");

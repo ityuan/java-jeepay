@@ -7,10 +7,10 @@ export function signerTypes(basic: Record<string, any>, individual = false) {
   if (card.card_type === '2') return ['OTHER']
   return ['LEGAL', 'CONTACT']
 }
-/** 固定电子协议；只移除与电子协议冲突的纸质、挂网字段，其他历史参数保留。 */
+/** 当前进件只使用电子协议。 */
 export function prepareBusiness(model: Record<string, any>, basic: Record<string, any>, individual = false) {
-  const agreement = { ...parseStructured(model.agreement_info, 'object'), agreement_type: '0' }
-  for (const name of ['agreement_url', 'agree_begin_date', 'agree_end_date']) delete agreement[name]
+  parseStructured(model.agreement_info, 'object')
+  const agreement = { agreement_type: '0' }
   const signer = { ...parseStructured(model.sign_user_info, 'object') }
   const types = signerTypes(basic, individual)
   if (!types.includes(signer.type)) signer.type = types[0]
@@ -38,7 +38,7 @@ export function businessFields(fields: any[], name: string, value: Record<string
     if (name === 'wx_real_name_info' && !individual && value.contact_type === 'SUPER') {
       for (const key of ['name', 'mobile', 'contact_id_doc_type', 'id_card_number', 'contact_period_begin', 'contact_period_end']) keep.add(key)
     }
-    // 历史特殊行业与自定义联系人资料可继续核对，不因精简覆盖原数据。
+    // 特殊行业与自定义联系人资料可继续核对，不因精简覆盖原数据。
     for (const key of ['special_category_id', 'contact_person_info', 'legal_person_info']) if (value[key]) keep.add(key)
   } else for (const field of fields) if (field.required) keep.add(field.name)
   return fields.filter(field => keep.has(field.name)).map(field => {
@@ -88,8 +88,6 @@ export function selectBusinessScenes(entries: Record<string, any>[], scenes: str
       result.push(...(drafts.get(scene) || [{ pay_scene: scene, is_check_real_name: 'N' }]))
     }
   }
-  // 缺少场景但已有实际配置的历史资料继续显示，须由用户核对，不能静默丢弃。
-  result.push(...entries.filter(entry => !entry.pay_scene && Object.keys(entry).some(key => key !== 'is_check_real_name')))
   return result
 }
 
@@ -97,20 +95,8 @@ export function selectBusinessScenes(entries: Record<string, any>[], scenes: str
 export function supportedBusinessScenes(name: string) { return name === 'wx_conf_list' ? ['2','3','4','5'] : ['1','2'] }
 export function wechatMerchantFields(business: Record<string, any>, schema?: Record<string, any>) {
   const scenes = business.wx_conf_list ? parseStructured(business.wx_conf_list, 'array').map((entry: any) => String(entry.pay_scene)) : []
-  if (schema?.WX_MERCHANT) return schema.WX_MERCHANT.filter((field: any) => field.scenes?.some((scene: string) => scenes.includes(scene)))
-  const fields: any[] = []
-  const add = (name: string, label: string, required: boolean, maxLength: number, kind = 'text') => fields.push({ name, label, required, maxLength, kind })
-  if (scenes.some((scene: string) => ['2','4'].includes(scene))) {
-    add('wx_woa_app_id','微信公众号 AppID',true,20)
-    add('wx_woa_path','微信公众号授权目录（以 / 结尾）',true,512)
-    add('wx_woa_secret','微信公众号 AppSecret（选填）',false,64,'password')
-  }
-  if (scenes.some((scene: string) => ['3','5'].includes(scene))) {
-    add('wx_applet_app_id','微信小程序 AppID',true,20)
-    add('wx_applet_secret','微信小程序 AppSecret（选填）',false,64,'password')
-  }
-  if (fields.length) add('bank_channel_no','微信渠道号（选填；须与场景子渠道一致，多子渠道时留空）',false,32)
-  return fields
+  if (!Array.isArray(schema?.WX_MERCHANT)) throw new Error('进件表单缺少微信商户配置定义，请核对支付接口配置')
+  return schema.WX_MERCHANT.filter((field: any) => field.scenes?.some((scene: string) => scenes.includes(scene)))
 }
 export function validateWechatMerchantConfig(config: Record<string, any>, business: Record<string, any>, schema?: Record<string, any>) {
   for (const field of wechatMerchantFields(business, schema)) {

@@ -62,7 +62,7 @@ public class ApplymentRealNameService {
         JSONObject result = new JSONObject(); result.put("records", records(row, source.getLongValue("id")));
         JSONObject frozen=service.schema(row.getString("ifCode"),row.getLongValue("id"),new ApplymentActor("MGR",0L,null));
         JSONObject schema=frozen.getJSONObject("REALNAME");
-        if(schema==null){schema=new JSONObject();schema.put("WX",HuifupayRealNameSchema.legacyFields("WX"));schema.put("ALI",HuifupayRealNameSchema.legacyFields("ALI"));}
+        if(schema==null)throw new BizException("进件快照缺少实名认证表单定义");
         result.put("schema",schema);
         return result;
     }

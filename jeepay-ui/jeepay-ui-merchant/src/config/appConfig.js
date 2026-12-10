@@ -17,6 +17,7 @@ export default {
  * 组件名称 ：{ 默认跳转路径（如果后端配置则已动态配置为准）， 组件渲染 }
  * */
 export const asyncRouteDefine = {
+  ComplaintPage: { defaultPath: '/complaints', component: () => import('@/views/complaint/List.vue') },
   MchApplymentPage: { defaultPath: '/applyments', component: () => import('@/views/applyment/List.vue') },
   CurrentUserInfo: {
     defaultPath: '/current/userinfo',

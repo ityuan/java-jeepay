@@ -21,17 +21,9 @@ public class ApplymentCrypto {
         } catch (Exception e) { throw new BizException("进件资料加密失败，请检查 JeepayKit 的统一加密配置"); }
     }
     public String decrypt(String value, String context) {
-        if (value != null && value.startsWith("v1:")) throw new BizException("旧版进件密文需使用原独立密钥迁移后读取");
         try {
             return decryptWithKey(value, context, JeepayKit.getApplymentAesKey(), "v2");
         } catch (Exception e) { throw new BizException("进件资料解密失败，请检查密钥版本"); }
-    }
-    /** 一次性离线迁移入口，不作为接口或运行配置开放。返回新密文后由迁移事务保存。 */
-    public String migrateLegacy(String value, String context, String legacyKeyBase64) {
-        try {
-            byte[] oldKey = Base64.getDecoder().decode(legacyKeyBase64);
-            return encrypt(decryptWithKey(value, context, oldKey, "v1"), context);
-        } catch (Exception e) { throw new BizException("旧版进件密文迁移失败，请核对原密钥和资料归属"); }
     }
     private String decryptWithKey(String value, String context, byte[] key, String version) throws Exception {
         String[] parts = value.split(":", -1);

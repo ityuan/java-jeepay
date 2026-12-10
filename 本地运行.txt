@@ -94,7 +94,7 @@ isys:
 mkdir -p /Users/yearn/Documents/code/java-jeepay/local-data/upload/{public,private}
 ```
 
-你已经执行了 `init.sql`，**不要再把 `patch.sql` 整份执行一遍**。它是历史版本的增量升级脚本，当前 `init.sql` 已包含其中多项字段和初始化数据，重复执行会冲突。
+全新空数据库只执行一次 jeepay/docs/sql/init.sql，其中包含基础功能、汇付支付、进件、实名、客诉和完整表单配置。初始化后再启动 Java 服务，无需执行其他 SQL。
 
 **3. 启动 RocketMQ**
 
