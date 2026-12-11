@@ -1,0 +1,9 @@
+bind 0.0.0.0
+protected-mode yes
+port 6379
+dir /data
+appendonly yes
+appendfsync everysec
+maxmemory-policy noeviction
+# 替换成与应用一致的随机密码，配置文件不得提交 Git。
+requirepass REPLACE_WITH_REAL_REDIS_PASSWORD

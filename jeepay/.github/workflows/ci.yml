@@ -10,22 +10,17 @@ permissions:
   contents: read
 
 jobs:
-  shell-assertions:
-    name: Shell 安装脚本断言
+  deployment-templates:
+    name: 生产部署模板与本地启动脚本校验
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run docs/install/test_*.sh
+      - name: Validate production Compose templates offline
+        run: python3 docker/production/validate.py
+      - name: Validate local development launcher
         run: |
-          set -e
-          for t in docs/install/test_*.sh; do
-            echo "== Running $t =="
-            sh "$t"
-          done
-      - name: Syntax check install/uninstall
-        run: |
-          bash -n docs/install/install.sh
-          bash -n docs/install/uninstall.sh
+          bash -n dev.sh
+          bash docs/script/test-dev.sh
 
   maven-compile:
     name: Maven 编译

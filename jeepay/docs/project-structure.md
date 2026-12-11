@@ -5,12 +5,12 @@
 ```text
 jeepay
 ├── conf                     # 系统部署所需 yml 配置
-├── docker                   # Docker 相关文件
+├── docker/production        # 唯一线上 Docker 部署模板
 ├── docs                     # 项目文档
-│   ├── deploy               # 部署详细文档
-│   ├── install              # 安装脚本
-│   ├── script               # 启动脚本
+│   ├── deploy               # A主应用＋支付节点扩容＋OSS收银台部署方案
+│   ├── script               # 本地 dev.sh 隔离回归脚本
 │   └── sql                  # 初始化 SQL 文件
+├── dev.sh                   # 本地三套后端启停/状态管理
 ├── jeepay-components        # 公共组件目录
 │   ├── jeepay-components-mq # MQ 组件
 │   └── jeepay-components-oss# OSS 组件

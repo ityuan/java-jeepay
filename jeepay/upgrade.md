@@ -241,7 +241,7 @@
 [v3.2.8_20260422]
 1. 优化： 一键安装 / 卸载脚本增强——跨发行版自动安装依赖、端口预检与自动避让、安装末尾部署自检，卸载支持任意目录一条命令
 2. 新增： 宝塔 Docker 应用新增"镜像仓库地址"字段，一键切换华为云 SWR / Docker Hub 官方镜像
-3. 优化： docs/install/include/nginx.conf 补齐 X-Forwarded-Proto / Port 头，并开启 forward-headers-strategy，修 HTTPS 反代下 mixed-content 和支付回跳
+3. 优化： HTTPS 入口配置补齐 X-Forwarded-Proto / Port 头，并开启 forward-headers-strategy，修 HTTPS 反代下 mixed-content 和支付回跳
 4. 优化： README 精简至约 300 行，部署文档按主题拆分至 docs/deploy/*，优先引导华为云 SWR 镜像
 5. 修复： mysql8 / redis6 容器添加 --network-alias，解决应用按 hostname 解析失败（UnknownHostException）
 6. 修复： install.sh 自动把 application.yml datasource 密码 rootroot 替换为 mysql_pwd，消除 Access denied

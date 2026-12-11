@@ -19,9 +19,7 @@ jeepay-ui
 ├── jeepay-ui-cashier   -- 聚合码收银台（Vue 3 + Vite）
 ├── jeepay-ui-manager   -- 运营平台（Vue 3 + Vite + Ant Design Vue 4）
 ├── jeepay-ui-merchant  -- 商户系统（Vue 3 + Vite + Ant Design Vue 4）
-├── Dockerfile          -- Docker 统一构建（通过 PLATFORM 参数区分）
-├── default.conf.template -- Nginx 配置模板
-└── .dockerignore
+└── shared              -- 两个管理端共享组件与工具
 ```
 
 ## 技术栈
@@ -81,49 +79,14 @@ npm run build
 - 开发环境：修改 `.env.development`
 - 生产环境：修改 `.env`
 
-## Docker 部署
+## 线上发布
 
-UI 项目通过统一的 `Dockerfile` 构建，使用 `PLATFORM` 参数区分子项目。
+统一使用服务端仓库的 [线上部署方案](../jeepay/docs/deploy/multi-server.md)：
 
-### 单独构建
-
-```bash
-# 构建收银台
-docker build . --build-arg PLATFORM=cashier -t jeepay-ui-cashier:latest
-
-# 构建运营平台
-docker build . --build-arg PLATFORM=manager -t jeepay-ui-manager:latest
-
-# 构建商户系统
-docker build . --build-arg PLATFORM=merchant -t jeepay-ui-merchant:latest
-```
-
-### 单独运行
-
-```bash
-docker run -d -p 9226:80 -e BACKEND_HOST=172.20.0.21:9216 jeepay-ui-cashier:latest
-docker run -d -p 9227:80 -e BACKEND_HOST=172.20.0.22:9217 jeepay-ui-manager:latest
-docker run -d -p 9228:80 -e BACKEND_HOST=172.20.0.23:9218 jeepay-ui-merchant:latest
-```
-
-### 配合 Docker Compose
-
-推荐在 `jeepay` 服务端项目中使用 `docker compose up -d --build` 一键启动全部服务（包含前后端 + 中间件），详见 [jeepay README](https://github.com/jeequan/jeepay)。
-
-### 默认端口
-
-| 服务 | 端口 |
-|------|------|
-| 收银台 UI | `9226` |
-| 运营平台 UI | `9227` |
-| 商户系统 UI | `9228` |
-
-## 注意事项
-
-- Docker 构建时，`.dockerignore` 会排除 `node_modules`、`.git`、`dist` 目录以加速构建
-- Nginx 配置通过环境变量 `BACKEND_HOST` 动态设置后端代理地址
-- 如部署在非根路径下，需修改 `.env` 中的 `VITE_BASE_URL`
-
+- 运营端、商户端分别构建 `dist`，由A服务器Nginx托管，API使用同源反向代理。
+- 收银台构建 `dist` 后发布到阿里云OSS，构建时将 `VITE_API_BASE_URL` 指向公网支付网关，`VITE_BASE_URL=/`；不在应用服务器部署收银台容器。
+- B及后续节点只运行payment后端，不复制前端。
+- 生产构建使用 `npm ci` 和明确的环境变量覆盖，避免本地地址进入制品；Nginx和OSS跨域配置见部署方案。
 
 ## 运营端与商户端共享代码
 

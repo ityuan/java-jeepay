@@ -96,86 +96,21 @@ mkdir -p /Users/yearn/Documents/code/java-jeepay/local-data/upload/{public,priva
 
 全新空数据库只执行一次 jeepay/docs/sql/init.sql，其中包含基础功能、汇付支付、进件、实名、客诉和完整表单配置。初始化后再启动 Java 服务，无需执行其他 SQL。
 
-**3. 启动 RocketMQ**
+**3. 准备 RocketMQ**
 
-当前 Docker 服务可用，可以复用项目里的 Compose 配置，只启动 MQ。
+本地运行需准备可访问的 RocketMQ NameServer 和 Broker，在公共开发配置中填写实际地址。Broker广播地址必须能被本机Java进程访问；Mac本机Java访问容器MQ时，不能广播仅容器内部可解析的名称。旧的一键安装和单机全栈Compose已移除，现有已运行的中间件不受仓库文件清理影响。
 
-这里有一个关键点：仓库中的 Broker 配置使用 `brokerIP1=rocketmq-broker`，适合 Java 服务也在 Docker 中运行。现在 Java 在 Mac 上运行，需要让 Broker 向客户端返回 `127.0.0.1`。
+线上部署统一参考 jeepay/docs/deploy/multi-server.md；线上配置中的VPC地址不能直接照搬到Mac本地。
 
-下面生成单独的本地配置，不修改原文件：
-
-```bash
-cd /Users/yearn/Documents/code/java-jeepay/jeepay
-
-sed 's/^brokerIP1=.*/brokerIP1=127.0.0.1/' \
-  docker/rocketmq/broker/conf/broker.conf \
-  > /tmp/jeepay-broker-local.conf
-
-cat > /tmp/jeepay-local-mq.yml <<'YAML'
-services:
-  rocketmq-broker:
-    volumes:
-      - /tmp/jeepay-broker-local.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
-YAML
-
-docker compose \
-  -f docker-compose.yml \
-  -f /tmp/jeepay-local-mq.yml \
-  up -d rocketmq-namesrv rocketmq-broker
-```
-
-查看状态，等待两个服务健康后再启动后端：
-
-```bash
-docker compose \
-  -f docker-compose.yml \
-  -f /tmp/jeepay-local-mq.yml \
-  ps
-```
-
-首次启动需要下载镜像。这里仅启动 MQ，继续使用 ServBay 的数据库和 Redis。
-
-**4. 编译并启动后端**
-
-在后端根目录编译：
+**4. 使用本地脚本启动后端**
 
 ```bash
 cd /Users/yearn/Documents/code/java-jeepay/jeepay
-
-mvn clean package -DskipTests
+./dev.sh start
+./dev.sh status
 ```
 
-成功后，分别在三个终端运行以下命令，工作目录都设为上面的 `jeepay`：
-
-```bash
-# 运营平台 API
-java -jar jeepay-manager/target/jeepay-manager.jar \
-  --spring.application.name=jeepay-manager
-```
-
-```bash
-# 商户平台 API
-java -jar jeepay-merchant/target/jeepay-merchant.jar \
-  --spring.application.name=jeepay-merchant
-```
-
-```bash
-# 支付网关
-java -jar jeepay-payment/target/jeepay-payment.jar \
-  --spring.application.name=jeepay-payment
-```
-
-显式指定应用名称，是因为公共配置里也定义了 `spring.application.name: jeepay`，而 RocketMQ 消费组会使用应用名称。
-
-也可以在 IDE 中导入 `jeepay/pom.xml`，分别运行：
-
-| 服务 | 启动类 | 端口 |
-|---|---|---|
-| 运营 API | `JeepayMgrApplication` | 9217 |
-| 商户 API | `JeepayMchApplication` | 9218 |
-| 支付网关 | `JeepayPayApplication` | 9216 |
-
-公共配置修改后，Jar 启动方式需要重新打包。
+源码或配置修改后使用 `./dev.sh restart --build`，结束本地开发使用 `./dev.sh stop`。`restart --build`会先停止本项目三个后端再构建并启动；不要覆盖仍在运行的JAR。
 
 **5. 启动前端并登录**
 

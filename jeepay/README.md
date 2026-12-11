@@ -97,17 +97,11 @@ Jeepay 是一套面向互联网企业的开源支付系统，支持 **普通商�
 
 ---
 
-# 部署方式
+# 线上部署
 
-| 方式 | 适用场景 | 跳转 |
-|---|---|---|
-| **Shell 脚本一键安装** | 干净的 CentOS / Anolis / Ubuntu / Debian 服务器 | [docs/deploy/shell.md](docs/deploy/shell.md) |
-| **Docker Compose 部署** | 本地 / 测试环境起完整集群（含前端） | [docs/deploy/compose.md](docs/deploy/compose.md) |
-| 宝塔面板一键安装 | 有宝塔面板（≥ 9.2.0），Docker 应用市场一键装 | Compose 文件：[`docker-compose.baota.yml`](docker-compose.baota.yml)，用法：[docs/deploy/baota.md](docs/deploy/baota.md) |
-| 自助源码部署 | 对接内部基础设施的团队 | 自备 MySQL / Redis / MQ，按环境调整 `conf/` 后 Maven 打包部署 |
+采用 [Docker 生产部署完整教程（新手版）](docs/deploy/multi-server.md)：A 部署运营端、商户端、支付网关及两个管理前端，B 及以后只扩容支付网关；收银台发布到阿里云 OSS，MySQL、Redis分别选择A自建或云服务。教程按资源准备、构建上传、配置初始化、启动验收逐步说明，并提供维护与排错步骤。
 
-> 默认镜像指向**华为云 SWR 公开仓库**，国内零配置直达，不依赖 Docker Hub。部署后需域名 + HTTPS 见 [docs/deploy/https.md](docs/deploy/https.md)，出问题优先看 [docs/deploy/troubleshooting.md](docs/deploy/troubleshooting.md)。
-
+部署模板统一位于 [docker/production](docker/production/README.md)，包含A主应用、独立支付节点、可选中间件和Nginx入口。应用镜像必须由本仓库本次发布构建；多实例前置条件及镜像发布步骤见方案。
 ---
 
 # 系统架构
@@ -146,18 +140,13 @@ Jeepay 是一套面向互联网企业的开源支付系统，支持 **普通商�
 - 快速上手：<https://doc.jeequan.com/#/integrate/open/dev/109>
 - 开发指导：<https://doc.jeequan.com/#/integrate/open/dev/103>
 - 通道对接：<https://doc.jeequan.com/#/integrate/open/dev/104>
-- 线上部署：<https://doc.jeequan.com/#/integrate/open/dev/111>
 - 接口文档：<https://doc.jeequan.com/#/integrate/open/api/81>
 - 常见问题：<https://doc.jeequan.com/#/integrate/open/dev/107>
 
 ## 本仓库文档
 
-- 部署 — Shell 脚本：[docs/deploy/shell.md](docs/deploy/shell.md)
-- 部署 — Docker Compose：[docs/deploy/compose.md](docs/deploy/compose.md)
-- 部署 — 宝塔面板：[docs/deploy/baota.md](docs/deploy/baota.md)
-- 部署 — 域名 + HTTPS：[docs/deploy/https.md](docs/deploy/https.md)
-- 部署 — 常见问题排查：[docs/deploy/troubleshooting.md](docs/deploy/troubleshooting.md)
-- 镜像发布（维护者）：[docs/deploy/publish.md](docs/deploy/publish.md)
+- 线上部署：[docs/deploy/multi-server.md](docs/deploy/multi-server.md)
+- Docker 配置模板：[docker/production/README.md](docker/production/README.md)
 - 功能与接口市场：[docs/features.md](docs/features.md)
 - 项目结构：[docs/project-structure.md](docs/project-structure.md)
 - 系统截图：[docs/screenshots.md](docs/screenshots.md)

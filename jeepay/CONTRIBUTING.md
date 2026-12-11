@@ -53,8 +53,8 @@ git push origin hotfix/your-issue
 git checkout dev && git pull
 git checkout -b release/V3.3.0
 # 只改：pom.xml 的 isys.version、version.md、upgrade.md、
-#       docs/install/install.sh 默认 jeepayRef、相关文档
-# 发版前做回归测试（跑 docs/install/test_*.sh + 可用的话在测试机走端到端）
+#       Docker 发布标签、部署文档
+# 发版前运行部署模板校验、相关单元测试，并在隔离环境做端到端验证
 git commit -m "chore: 发布 V3.3.0 版本元数据"
 git push origin release/V3.3.0
 # PR 合到 master；打 tag V3.3.0；同步合回 dev
@@ -102,9 +102,8 @@ GitHub PR 模板进入默认分支 `master` 后才会自动展示。治理文件
   - `pom.xml` 的 `isys.version`
   - `version.md`
   - `upgrade.md`（追加本版本变更记录）
-  - `docs/install/install.sh` 的默认 `jeepayRef`
-  - `docs/install/config.sh` 的注释提示
-  - `docs/deploy/shell.md` 对应文案
+  - `docker/production` 部署模板与本次制品版本
+  - `docs/deploy/multi-server.md` 的配置及迁移说明
 
 正式发布从已审核、检查通过的 `master` 提交创建不可随意移动的版本 tag，并创建 GitHub Release。Release 说明至少包含：
 
@@ -118,9 +117,9 @@ GitHub PR 模板进入默认分支 `master` 后才会自动展示。治理文件
 使用 JDK 17 和 Maven，在仓库根目录执行与 CI 一致的检查：
 
 ```bash
-for t in docs/install/test_*.sh; do sh "$t" || exit 1; done
-bash -n docs/install/install.sh
-bash -n docs/install/uninstall.sh
+python3 docker/production/validate.py
+bash -n dev.sh
+bash docs/script/test-dev.sh
 mvn -B -DskipTests -T 1C clean compile
 mvn -B -DskipTests -T 1C test-compile
 mvn -B test

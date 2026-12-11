@@ -1,0 +1,89 @@
+# Linux Docker Engine。先复制项目 conf，再按文档加固外部配置。
+x-app: &app
+  restart: unless-stopped
+  network_mode: host
+  init: true
+  stop_grace_period: 60s
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+x-common-env: &common-env
+  TZ: Asia/Shanghai
+  JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms512m -Xmx1024m}
+  SPRING_DATASOURCE_URL: ${DB_URL:?填写内网 JDBC URL}
+  SPRING_DATASOURCE_USERNAME: ${DB_USER:?填写应用数据库账号}
+  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?填写应用数据库密码}
+  SPRING_DATA_REDIS_HOST: ${REDIS_HOST:?填写 Redis 内网地址}
+  SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?填写 Redis 密码}
+  ISYS_ALLOW_CORS: "false"
+  ISYS_MQ_VENDER: rocketMQ
+  ROCKETMQ_NAME_SERVER: ${MQ_NAMESERVER:?填写内网 NameServer 地址}
+  SERVER_FORWARD_HEADERS_STRATEGY: framework
+  SPRINGDOC_API_DOCS_ENABLED: "false"
+  SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+  KNIFE4J_ENABLE: "false"
+
+services:
+  payment:
+    <<: *app
+    image: ${PAYMENT_IMAGE:?填写本次发布的 payment 镜像标签或摘要}
+    environment:
+      <<: *common-env
+      SPRING_APPLICATION_NAME: jeepay-payment
+      SERVER_PORT: "9216"
+      SPRING_DATA_REDIS_DATABASE: "3"
+      ROCKETMQ_PRODUCER_GROUP: PID_JEEPAY_PAYMENT
+    volumes:
+      - ${DEPLOY_ROOT:-/srv/jeepay}/conf/payment/application.yml:/jeepayhomes/service/app/application.yml:ro
+      - ${DEPLOY_ROOT:-/srv/jeepay}/logs/payment:/jeepayhomes/service/logs
+      - ${UPLOAD_ROOT:-/srv/jeepay/uploads}:/jeepayhomes/service/uploads
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9216"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+  manager:
+    <<: *app
+    image: ${MANAGER_IMAGE:?填写本次发布的 manager 镜像标签或摘要}
+    environment:
+      <<: *common-env
+      SPRING_APPLICATION_NAME: jeepay-manager
+      SERVER_PORT: "9217"
+      SPRING_DATA_REDIS_DATABASE: "1"
+      ROCKETMQ_PRODUCER_GROUP: PID_JEEPAY_MANAGER
+      ISYS_JWT_SECRET: ${MANAGER_JWT_SECRET:?填写运营端独立 JWT 密钥}
+    volumes:
+      - ${DEPLOY_ROOT:-/srv/jeepay}/conf/manager/application.yml:/jeepayhomes/service/app/application.yml:ro
+      - ${DEPLOY_ROOT:-/srv/jeepay}/logs/manager:/jeepayhomes/service/logs
+      - ${UPLOAD_ROOT:-/srv/jeepay/uploads}:/jeepayhomes/service/uploads
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9217"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+  merchant:
+    <<: *app
+    image: ${MERCHANT_IMAGE:?填写本次发布的 merchant 镜像标签或摘要}
+    environment:
+      <<: *common-env
+      SPRING_APPLICATION_NAME: jeepay-merchant
+      SERVER_PORT: "9218"
+      SPRING_DATA_REDIS_DATABASE: "2"
+      ROCKETMQ_PRODUCER_GROUP: PID_JEEPAY_MERCHANT
+      ISYS_JWT_SECRET: ${MERCHANT_JWT_SECRET:?填写商户端独立 JWT 密钥}
+    volumes:
+      - ${DEPLOY_ROOT:-/srv/jeepay}/conf/merchant/application.yml:/jeepayhomes/service/app/application.yml:ro
+      - ${DEPLOY_ROOT:-/srv/jeepay}/logs/merchant:/jeepayhomes/service/logs
+      - ${UPLOAD_ROOT:-/srv/jeepay/uploads}:/jeepayhomes/service/uploads
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9218"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s

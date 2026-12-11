@@ -1,0 +1,64 @@
+# 可选组件只在 A 启动；云数据库/云 Redis 不启动对应 profile。
+# B/C/... 不运行此文件；端口仅绑定 A 的 VPC 地址。
+# 此模板是单 MySQL/Redis/Broker，不宣称提供数据高可用。
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+services:
+  mysql:
+    <<: *common
+    profiles: [mysql]
+    image: ${MYSQL_IMAGE:?填写固定 MySQL 8.0 镜像标签或摘要}
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      MYSQL_DATABASE: jeepaydb
+      MYSQL_USER: ${DB_USER:?填写应用账号，不能为 root}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?填写应用数据库密码}
+    ports: ["${MYSQL_BIND_IP:?填写数据库服务器内网 IP}:3306:3306"]
+    volumes:
+      - ${DATA_ROOT:-/srv/jeepay-data}/mysql:/var/lib/mysql
+      - ${INIT_SQL_PATH:?填写本次版本 init.sql 绝对路径}:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+  redis:
+    <<: *common
+    profiles: [redis]
+    image: ${REDIS_IMAGE:?填写固定 Redis 镜像标签或摘要}
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports: ["${REDIS_BIND_IP:?填写 Redis 服务器内网 IP}:6379:6379"]
+    volumes:
+      - ${DATA_ROOT:-/srv/jeepay-data}/redis:/data
+      - ${CONFIG_ROOT:-/srv/jeepay}/conf/redis.conf:/usr/local/etc/redis/redis.conf:ro
+  rocketmq-namesrv:
+    <<: *common
+    profiles: [mq]
+    image: ${ROCKETMQ_IMAGE:?填写固定 RocketMQ 5.3.1 镜像标签或摘要}
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    command: ["sh", "mqnamesrv"]
+    ports: ["${MQ_BIND_IP:?填写 MQ 服务器内网 IP}:9876:9876"]
+    volumes:
+      - ${DATA_ROOT:-/srv/jeepay-data}/mq-namesrv-logs:/home/rocketmq/logs
+  rocketmq-broker:
+    <<: *common
+    profiles: [mq]
+    image: ${ROCKETMQ_IMAGE:?填写固定 RocketMQ 5.3.1 镜像标签或摘要}
+    environment:
+      JAVA_OPT_EXT: "-Xms1g -Xmx1g"
+    command: ["sh", "mqbroker", "-n", "rocketmq-namesrv:9876", "-c", "/home/rocketmq/rocketmq-5.3.1/conf/broker.conf"]
+    depends_on: [rocketmq-namesrv]
+    ports:
+      - "${MQ_BIND_IP}:10909:10909"
+      - "${MQ_BIND_IP}:10911:10911"
+      - "${MQ_BIND_IP}:10912:10912"
+    volumes:
+      - ${DATA_ROOT:-/srv/jeepay-data}/mq-broker-logs:/home/rocketmq/logs
+      - ${DATA_ROOT:-/srv/jeepay-data}/mq-store:/home/rocketmq/store
+      - ${CONFIG_ROOT:-/srv/jeepay}/conf/broker.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
