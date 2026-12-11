@@ -28,8 +28,10 @@ public class ApplymentResultService {
         if (row.getString("channelMchNo") != null && huifu != null && !row.getString("channelMchNo").equals(huifu)) throw new SecurityException("商户号不匹配");
         String code = response.getString("resp_code");
         boolean accepted = Set.of("00000000", "00000100", "90000000").contains(code == null ? "" : code);
+        // 渠道实际返回的九位错误码：签约人三要素认证明确失败，不属于结果未知。
+        boolean signerRejected = open && "000000120".equals(code);
         boolean uncertain = Set.of("00000102", "00000113", "00000002", "00000003", "00000004", "00000005").contains(code == null ? "" : code)
-                || (!open && "99999999".equals(code)) || code == null || !code.matches("\\d{8}");
+                || (!open && "99999999".equals(code)) || code == null || (!signerRejected && !code.matches("\\d{8}"));
         String state = accepted ? "REVIEWING" : uncertain ? "UNKNOWN" : "REJECTED";
         String current = row.getString(open ? "busiState" : "basicState");
         if (Set.of("APPROVED", "OPENED").contains(current)) state = current;
@@ -81,6 +83,7 @@ public class ApplymentResultService {
         if (business != null) {
             if (!HuifupayApplymentAdapter.success(business) || (business.getString("huifu_id") != null && !Objects.equals(channelMch, business.getString("huifu_id")))) throw new SecurityException("业务开通查询不匹配");
             JSONObject status = HuifupayApplymentAdapter.status(business); trusted.putAll(status);
+            trusted.put("businessRevision", task.getIntValue("revisionNo"));
             signState = status.getString("signState");
             String audit = status.getString("auditState");
             if ("REJECTED".equals(audit)) busiState = "REJECTED";

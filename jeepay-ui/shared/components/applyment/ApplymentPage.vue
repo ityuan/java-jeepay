@@ -82,7 +82,7 @@
             <a-descriptions-item v-if="detail.reviewedAt" label="审核时间">{{ formatTime(detail.reviewedAt) }}</a-descriptions-item>
             <a-descriptions-item v-if="detail.reviewReason" label="审核说明">{{ detail.reviewReason }}</a-descriptions-item>
             <a-descriptions-item label="汇付开户审核">{{ label(detail.basicState) }}</a-descriptions-item>
-            <a-descriptions-item label="业务开通">{{ label(detail.busiState) }}</a-descriptions-item><a-descriptions-item v-if="detail.wxConfigState && detail.wxConfigState !== 'NOT_REQUIRED'" label="微信商户配置">{{ label(detail.wxConfigState) }}</a-descriptions-item>
+            <a-descriptions-item label="业务开通申请">{{ label(detail.busiState) }}</a-descriptions-item><a-descriptions-item v-if="detail.wxConfigState && detail.wxConfigState !== 'NOT_REQUIRED'" label="微信商户配置">{{ label(detail.wxConfigState) }}</a-descriptions-item>
             <a-descriptions-item label="协议签署">{{ label(detail.signState) }}</a-descriptions-item>
             <a-descriptions-item label="参数同步">{{ label(detail.configState) }}</a-descriptions-item>
             <a-descriptions-item label="缓存通知">{{ detail.cacheState === 'SENT' ? '已广播，未代表全部实例确认' : '待广播' }}</a-descriptions-item>
@@ -90,6 +90,7 @@
             <a-descriptions-item label="微信实名状态">{{ (detail.realNameStates?.WX || []).map(realNameLabel).join('；') || '尚未查询到结果' }}</a-descriptions-item>
             <a-descriptions-item label="支付宝实名状态">{{ (detail.realNameStates?.ALI || []).map(realNameLabel).join('；') || '尚未查询到结果' }}</a-descriptions-item>
           </a-descriptions>
+          <ApplymentChannelStatus :detail="detail" />
           <a-alert type="info" show-icon class="mg-b-30" message="办理状态与收款状态分别管理">
             <template #description><div v-for="reason in detail.blockingReasons" :key="reason">{{ reason }}</div></template>
           </a-alert>
@@ -134,11 +135,12 @@
           <a-timeline><a-timeline-item v-for="(entry, index) in detail.logs || []" :key="index">{{ entry.summary }}<a-typography-paragraph v-if="entry.review?.reason">{{ entry.review.reason }}</a-typography-paragraph><div v-if="entry.review"><a-typography-text type="secondary">送审版本 {{ entry.review.submittedRevision }}<template v-if="entry.review.confirmedRevision"> · 渠道提交版本 {{ entry.review.confirmedRevision }}</template></a-typography-text></div><div><a-typography-text type="secondary">{{ formatTime(entry.createdAt) }}</a-typography-text></div></a-timeline-item></a-timeline>
           </a-tab-pane>
           <a-tab-pane key="config" tab="签约与配置">
-            <a-descriptions :column="{ xs: 1, sm: 2 }"><a-descriptions-item label="目标 AppID">{{ detail.appId }}</a-descriptions-item><a-descriptions-item label="配置接口">{{ detail.ifName || detail.ifCode }}</a-descriptions-item><a-descriptions-item label="业务开通">{{ label(detail.busiState) }}</a-descriptions-item><a-descriptions-item v-if="detail.wxConfigState && detail.wxConfigState !== 'NOT_REQUIRED'" label="微信商户配置">{{ label(detail.wxConfigState) }}</a-descriptions-item><a-descriptions-item label="协议状态">{{ label(detail.signState) }}</a-descriptions-item><a-descriptions-item label="支付参数">{{ label(detail.configState) }}</a-descriptions-item></a-descriptions>
+            <a-descriptions :column="{ xs: 1, sm: 2 }"><a-descriptions-item label="目标 AppID">{{ detail.appId }}</a-descriptions-item><a-descriptions-item label="配置接口">{{ detail.ifName || detail.ifCode }}</a-descriptions-item><a-descriptions-item label="业务开通申请">{{ label(detail.busiState) }}</a-descriptions-item><a-descriptions-item v-if="detail.wxConfigState && detail.wxConfigState !== 'NOT_REQUIRED'" label="微信商户配置">{{ label(detail.wxConfigState) }}</a-descriptions-item><a-descriptions-item label="协议状态">{{ label(detail.signState) }}</a-descriptions-item><a-descriptions-item label="支付参数">{{ label(detail.configState) }}</a-descriptions-item></a-descriptions>
+            <ApplymentChannelStatus :detail="detail" show-agreements />
             <a-alert type="info" show-icon message="同步参数不代表已启用收款；费率、终端和支付方式授权需在应用支付配置中核验。" class="mg-b-30" />
             <a-space wrap class="mg-b-30"><a-button v-if="canAccess('ENT_MCH_PAY_CONFIG_LIST')" @click="openAppConfig">查看应用支付配置</a-button><a-button v-if="can('QUERY')" @click="action('query')">查询渠道结果</a-button><a-button v-if="can('SYNC') && !detail.sourceChanged && detail.busiState === 'OPENED' && detail.signState === 'SIGNED'" @click="previewSync">{{ detail.configState === 'SUCCESS' ? '重新同步参数' : '处理参数同步' }}</a-button></a-space>
           <a-typography-paragraph v-if="!manager && detail.basicState === 'APPROVED'" type="secondary">平台审核通过后再办理渠道业务；明确失败时需重新送审，签约链接以查询结果为准。</a-typography-paragraph>
-          <div v-if="detail.signLinks?.length" class="mg-b-30"><a-space direction="vertical"><a v-for="link in detail.signLinks || []" :key="link" :href="link" target="_blank" rel="noopener noreferrer">前往渠道签署协议</a></a-space></div>
+          <div v-if="!detail.agreements?.length && detail.signLinks?.length" class="mg-b-30"><a-space direction="vertical"><a v-for="link in detail.signLinks || []" :key="link" :href="link" target="_blank" rel="noopener noreferrer">前往渠道签署协议</a></a-space></div>
           <div v-if="detail.confirmLinks?.length" class="mg-b-30"><a-space direction="vertical"><a v-for="link in detail.confirmLinks || []" :key="link" :href="link" target="_blank" rel="noopener noreferrer">前往渠道完成实名确认 / 授权</a></a-space></div>
           <RealNamePanel v-if="detail.busiState === 'OPENED' && can('QUERY')" :application-id="detail.sourceApplymentId || detail.id" :api="api" :can-edit="can('EDIT') && !detail.sourceApplymentId" :can-query="can('QUERY')" @updated="updateRealNameStates" />
           </a-tab-pane>
@@ -242,6 +244,7 @@ import BusinessApplymentForm from './BusinessApplymentForm.vue'
 import ApplymentReadOnlyForm from './ApplymentReadOnlyForm.vue'
 import { prepareBusiness, validateBusinessForm, validateWechatMerchantConfig } from '../../utils/huifupayBusiness'
 import RealNamePanel from './RealNamePanel.vue'
+import ApplymentChannelStatus from './ApplymentChannelStatus.vue'
 import ApplymentChannelCard from './ApplymentChannelCard.vue'
 import GroupedApplymentForm from './GroupedApplymentForm.vue'
 import { realNameStateLabel } from '../../utils/huifupayRealName'

@@ -107,7 +107,7 @@ public class HuifupayApplymentWorker {
         }
         HuifupayIsvParams cfg=(Set.of("QUERY","RECOVER","WX_CONFIG_QUERY").contains(type)?service.queryConfig(row):service.isvConfig(row)).toJavaObject(HuifupayIsvParams.class); JSONObject data=request(task);
         if("WX_CONFIG".equals(type)) {
-            if(!"OPENED".equals(row.getString("busiState")))throw new IllegalStateException("微信配置必须等待业务开通成功");
+            if(!service.wechatBusinessOpened(row))throw new IllegalStateException("微信配置必须等待当前版本的微信业务开通成功");
             data.putAll(payload(task));data.put("huifu_id",row.getString("channelMchNo"));data.put("async_return_url",service.notificationUrl());
             attempt.stage="CALL_WX_CONFIG";
             results.wechatSubmitted(task,adapter.post(cfg,"/v2/merchant/busi/config",data));return;
@@ -146,6 +146,8 @@ public class HuifupayApplymentWorker {
             data.put("async_return_url",callback);
             String path;
             if("OPEN".equals(type)) {
+                data.put("union_conf_list", com.jeequan.jeepay.core.model.applyment.HuifupayMerchantBusiness.unionConfiguration(
+                        (JSONObject) JSONObject.toJSON(cfg)));
                 boolean modify=data.getBooleanValue("_modify");data.remove("_modify");
                 data.put("huifu_id",row.getString("channelMchNo")); data.put("busi_async_return_url",callback);
                 JSONObject agreement=JSON.parseObject(data.getString("agreement_info"));

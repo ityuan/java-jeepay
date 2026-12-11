@@ -24,8 +24,11 @@ public class HuifupayChannelRefundNoticeService extends AbstractChannelRefundNot
             HuifupayConfig config = HuifupayConfig.from(context);
             HuifupayNotice notice = (HuifupayNotice) params;
             notice.verify(config);
-            HuifupayKit.validate(notice.data(), config, refund.getRefundOrderId(), refund.getCreatedAt(), refund.getRefundAmount(), false, true);
-            ChannelRetMsg result = HuifupayKit.result(notice.data());
+            // 必须先对收到的原文验签，再转换托管退款通知中的业务码字段。
+            var data = HuifupayHosting.isHosting(refund.getWayCode()) ? HuifupayHosting.refundNotice(notice.data()) : notice.data();
+            HuifupayKit.validate(data, config, refund.getRefundOrderId(), refund.getCreatedAt(), refund.getRefundAmount(), false, true);
+            ChannelRetMsg result = HuifupayKit.result(data);
+            result.setChannelOriginResponse(notice.rawData());
             if (result.getChannelState() == ChannelRetMsg.ChannelState.UNKNOWN) throw new SecurityException();
             result.setResponseEntity(textResp(notice.ack()));
             return result;

@@ -79,7 +79,7 @@ function showModal(wayCode, apiRes) {
     // 支付宝二维码
     vdata.aliApp = true
     vdata.payText = '请使用支付宝"扫一扫"扫码支付'
-  } else if (wayCode === 'QR_CASHIER') {
+  } else if (wayCode === 'QR_CASHIER' || wayCode === 'HUIFU_CASHIER') {
     // 聚合支付二维码
     vdata.wxApp = true
     vdata.aliApp = true

@@ -9,11 +9,11 @@ import { getChannelUserId } from '@/api/api'
 import wayCodeUtils from '@/utils/wayCode'
 import channelUserIdUtil from '@/utils/channelUserId'
 import config from '@/config'
+import { oauthCallbackParams } from '@/utils/oauthCallback'
 
 export default {
   mounted() {
-    // Vue Router 4 的 this.$route.query 已包含 URL 查询参数，无需手动解析
-    const allQuery = { ...this.$route.query }
+    const allQuery = oauthCallbackParams(this.$route.query, window.location.search)
 
     const that = this
     getChannelUserId(allQuery).then(res => {
@@ -21,12 +21,12 @@ export default {
 
       const payWay = wayCodeUtils.getPayWay()
       if (payWay && payWay.routeName) {
-        that.$router.push({ name: payWay.routeName })
+        that.$router.replace({ name: payWay.routeName, query: { [config.urlTokenName]: config.cacheToken } })
       } else {
-        that.$router.push({ name: config.errorPageRouteName, params: { errInfo: '无法识别支付方式' } })
+        that.$router.push({ name: config.errorPageRouteName, query: { errInfo: '无法识别支付方式' } })
       }
     }).catch(res => {
-      that.$router.push({ name: config.errorPageRouteName, params: { errInfo: (res && res.msg) || '获取用户信息失败' } })
+      that.$router.push({ name: config.errorPageRouteName, query: { errInfo: (res && (res.msg || res.message)) || '获取用户信息失败' } })
     })
   }
 }

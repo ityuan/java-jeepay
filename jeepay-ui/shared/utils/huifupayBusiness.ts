@@ -1,3 +1,4 @@
+import { needsWechatFeeRule, wechatFeeRuleOptions, validateWechatFeeRules } from './huifupayWechatFeeRules'
 import { parseStructured, structuredDefinition } from './huifupayStructured'
 
 export function signerTypes(basic: Record<string, any>, individual = false) {
@@ -26,8 +27,8 @@ export function businessFields(fields: any[], name: string, value: Record<string
   } else if (['ali_conf_list', 'wx_conf_list'].includes(name)) {
     for (const key of ['pay_scene', 'fee_rate', 'is_check_real_name']) keep.add(key)
     if (name === 'wx_conf_list') {
-      if (individual || basic.ent_type === '5' || !value.fee_rule_id) keep.add('mcc')
-      if (value.fee_rule_id) keep.add('fee_rule_id')
+      if (!needsWechatFeeRule(basic, individual)) keep.add('mcc')
+      if (needsWechatFeeRule(basic, individual) || value.fee_rule_id) keep.add('fee_rule_id')
     }
     if (value.is_check_real_name === 'Y') keep.add(name === 'wx_conf_list' ? 'wx_real_name_info' : 'al_real_name_info')
   } else if (['al_real_name_info', 'wx_real_name_info'].includes(name)) {
@@ -48,6 +49,11 @@ export function businessFields(fields: any[], name: string, value: Record<string
     if (field.name === 'type' && name === 'sign_user_info') {
       const labels: any = { LEGAL: individual ? '本人' : '法人', CONTACT: '联系人（经办人）', OTHER: '结算人' }
       cleaned.options = signerTypes(basic, individual).map(value => ({ value, label: labels[value] }))
+    }
+    if (field.name === 'fee_rule_id' && name === 'wx_conf_list') {
+      cleaned.required = needsWechatFeeRule(basic, individual)
+      cleaned.options = wechatFeeRuleOptions(basic, Boolean(individual), value.pay_scene)
+      cleaned.description = '按主体类型及支付场景选择适用行业，可搜索规则号、行业及细分行业；由运营审核确认。'
     }
     if (field.name === 'finance_institution_flag') cleaned.options = [{ value: 'false', label: '否' }, { value: 'true', label: '是' }]
     return cleaned
@@ -74,6 +80,8 @@ export function validateBusinessForm(model: Record<string, any>, basic: Record<s
     for (const entry of entries) if (entry.pay_scene && !supportedBusinessScenes(name).includes(String(entry.pay_scene))) throw new Error(name === 'wx_conf_list' ? '微信配置对象：仅支持线上/线下公众号、小程序场景' : '支付宝配置对象：仅支持线上/线下扫码场景')
     for (const entry of entries) validate(name, entry, structuredDefinition(name, individual, schema)!.fields, name === 'ali_conf_list' ? '支付宝配置对象' : '微信配置对象')
   }
+  const confirmed = Boolean(structuredDefinition('wx_conf_list', individual, schema)?.fields.some(field => field.name === 'fee_rule_id'))
+  validateWechatFeeRules(prepared, basic, individual, confirmed)
   if (!enabled) throw new Error('支付业务及协议配置：请至少选择支付宝或微信支付')
   return prepared
 }

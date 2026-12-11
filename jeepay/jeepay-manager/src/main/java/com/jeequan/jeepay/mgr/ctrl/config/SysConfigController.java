@@ -23,6 +23,7 @@ import com.jeequan.jeepay.core.aop.MethodLog;
 import com.jeequan.jeepay.core.constants.ApiCodeEnum;
 import com.jeequan.jeepay.core.entity.SysConfig;
 import com.jeequan.jeepay.core.model.ApiRes;
+import com.jeequan.jeepay.core.model.DBApplicationConfig;
 import com.jeequan.jeepay.core.utils.SpringBeansUtil;
 import com.jeequan.jeepay.mgr.ctrl.CommonCtrl;
 import com.jeequan.jeepay.service.impl.SysConfigService;
@@ -96,13 +97,17 @@ public class SysConfigController extends CommonCtrl {
 			@Parameter(name = "mchSiteUrl", description = "商户平台网址(不包含结尾/)"),
 			@Parameter(name = "mgrSiteUrl", description = "运营平台网址(不包含结尾/)"),
 			@Parameter(name = "ossPublicSiteUrl", description = "公共oss访问地址(不包含结尾/)"),
-			@Parameter(name = "paySiteUrl", description = "支付网关地址(不包含结尾/)")
+			@Parameter(name = "paySiteUrl", description = "支付网关地址(不包含结尾/)"),
+			@Parameter(name = "cashierSiteUrl", description = "独立收银台地址，可含部署子目录，留空使用支付网关下 /cashier")
 	})
 	@PreAuthorize("hasAuthority('ENT_SYS_CONFIG_EDIT')")
 	@MethodLog(remark = "系统配置修改")
 	@RequestMapping(value="/{groupKey}", method = RequestMethod.PUT)
 	public ApiRes update(@PathVariable("groupKey") String groupKey) {
 		JSONObject paramJSON = getReqParamJSON();
+		if (paramJSON.containsKey("cashierSiteUrl")) {
+			paramJSON.put("cashierSiteUrl", DBApplicationConfig.normalizeCashierSiteUrl(paramJSON.getString("cashierSiteUrl")));
+		}
 		Map<String, String> updateMap = JSONObject.toJavaObject(paramJSON, Map.class);
 		int update = sysConfigService.updateByConfigKey(updateMap);
 		if(update <= 0) {

@@ -89,7 +89,7 @@ public class ApplymentConfigService {
         JSONObject initial=service.internal(id);if(initial==null)throw new BizException("进件记录不存在");
         JSONObject row=service.owned(id,new ApplymentActor("SYSTEM",0L,initial.getString("mchNo")),true);service.requireOriginal(row);
         service.currentIdentity(row);service.queryConfig(row);
-        if(!"APPROVED".equals(row.getString("basicState"))||!"OPENED".equals(row.getString("busiState"))||!service.wechatConfigReady(row))throw new BizException("微信配置尚未就绪");
+        if(!service.wechatBusinessOpened(row)||!service.wechatConfigReady(row))throw new BizException("微信配置尚未就绪");
         lockTarget(row);JSONObject cfg=config(row,true);
         String previous=cfg==null?"":Objects.toString(cfg.getString("ifParams"),"");JSONObject merged=previous.isBlank()?new JSONObject(true):JSON.parseObject(previous);
         String huifu=merged.getString("huifuId");if(huifu!=null&&!huifu.isBlank()&&!huifu.equals(row.getString("channelMchNo")))throw new BizException("目标应用汇付商户号冲突");

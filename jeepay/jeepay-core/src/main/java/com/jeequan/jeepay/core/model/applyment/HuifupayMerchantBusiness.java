@@ -42,9 +42,27 @@ public final class HuifupayMerchantBusiness {
         }
         return result;
     }
+    /** 业务开通/修改仅发送这三个受控费率，不能使用商户提交的银联参数。 */
+    public static String unionConfiguration(JSONObject config) {
+        JSONObject entry = new JSONObject(true);
+        String[][] fields = {
+                {"debit_fee_rate", "applymentUnionDebitFeeRate", "银联二维码借记卡"},
+                {"credit_fee_rate_up", "applymentUnionCreditFeeRateUp", "银联二维码贷记卡1000元以上"},
+                {"credit_fee_rate_down", "applymentUnionCreditFeeRateDown", "银联二维码贷记卡1000元及以下"}};
+        for (String[] field : fields) {
+            String rate = configuredRate(config, field[1], field[2]);
+            if (rate == null) throw new BizException("请在所属服务商汇付斗拱参数中配置" + field[2] + "进件默认费率");
+            entry.put(field[0], rate);
+        }
+        JSONArray list = new JSONArray(); list.add(entry);
+        return list.toJSONString();
+    }
     public static void validateConfiguredRates(JSONObject config) {
         configuredRate(config,"applymentAliFeeRate","支付宝");
         configuredRate(config,"applymentWxFeeRate","微信");
+        configuredRate(config,"applymentUnionDebitFeeRate","银联二维码借记卡");
+        configuredRate(config,"applymentUnionCreditFeeRateUp","银联二维码贷记卡1000元以上");
+        configuredRate(config,"applymentUnionCreditFeeRateDown","银联二维码贷记卡1000元及以下");
     }
     private static String configuredRate(JSONObject config,String key,String label) {
         String configured=config==null?null:config.getString(key);

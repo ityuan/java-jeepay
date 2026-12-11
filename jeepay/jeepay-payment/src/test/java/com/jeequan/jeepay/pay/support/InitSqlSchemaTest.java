@@ -58,4 +58,9 @@ class InitSqlSchemaTest {
         assertNotNull(validated.getJSONObject("REALNAME"));assertNotNull(validated.getJSONArray("WX_MERCHANT"));
         assertTrue(sql.contains(raw.trim().replace("\\","\\\\").replace("'","''")),"初始化应内置当前完整表单");
     }
+    @Test void refundChannelReferenceSupportsHuifuUpTo128Characters() throws Exception {
+        String ddl=InitSqlTestSupport.definitions().get("t_refund_order");
+        assertTrue(java.util.regex.Pattern.compile("`?channel_order_no`?\\s+VARCHAR\\(128\\)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(ddl).find());
+    }
+
 }

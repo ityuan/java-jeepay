@@ -18,6 +18,7 @@ package com.jeequan.jeepay.core.model;
 import cn.hutool.core.util.URLUtil;
 import com.alibaba.fastjson.JSONObject;
 import com.jeequan.jeepay.core.utils.JeepayKit;
+import com.jeequan.jeepay.core.exception.BizException;
 import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
 
@@ -42,17 +43,44 @@ public class DBApplicationConfig implements Serializable {
     /** 支付网关地址 **/
     private String paySiteUrl;
 
+    /** 独立收银台部署地址；空值表示支付网关下的 /cashier。 */
+    private String cashierSiteUrl;
+
+    public void setCashierSiteUrl(String value) { this.cashierSiteUrl = normalizeCashierSiteUrl(value); }
+
+    public static String normalizeCashierSiteUrl(String value) {
+        if (StringUtils.isBlank(value)) return "";
+        String normalized = value.trim().replaceAll("/+$", "");
+        try {
+            java.net.URI uri = java.net.URI.create(normalized);
+            if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    || StringUtils.isBlank(uri.getHost()) || uri.getRawUserInfo() != null
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null
+                    || uri.getPath().endsWith("/index.html")) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException e) {
+            throw new BizException("独立收银台地址须为完整 HTTP(S) 站点地址，可含部署子目录，不含 index.html、查询参数或 # 路由");
+        }
+        return normalized;
+    }
+
+    private String cashierIndexUrl() {
+        if (StringUtils.isNotBlank(cashierSiteUrl)) return cashierSiteUrl + "/index.html";
+        if (StringUtils.isBlank(paySiteUrl)) throw new BizException("请配置支付网关地址或独立收银台地址");
+        return paySiteUrl.replaceAll("/+$", "") + "/cashier/index.html";
+    }
+
     /** oss公共读文件地址 **/
     private String ossPublicSiteUrl;
 
     /** 生成  【jsapi统一收银台跳转地址】 **/
     public String genUniJsapiPayUrl(Byte type, String id){
-        return getPaySiteUrl() + "/cashier/index.html#/hub/" + genQrToken(type, id);
+        return cashierIndexUrl() + "#/hub/" + genQrToken(type, id);
     }
 
     /** 生成  【jsapi统一收银台】oauth2获取用户ID回调地址 **/
     public String genOauth2RedirectUrlEncode(String token){
-        return URLUtil.encodeAll(getPaySiteUrl() + "/cashier/index.html#/oauth2Callback/" + token);
+        // OAuth 回调使用普通 HTTP URL，hash 路由由收银台加载后恢复。
+        return URLUtil.encodeAll(cashierIndexUrl() + "?jeepayToken=" + URLUtil.encodeAll(token) + "&oauthCallback=1");
     }
 
     /** 生成  【商户获取渠道用户ID接口】oauth2获取用户ID回调地址 **/

@@ -46,6 +46,7 @@ declare module 'vue' {
     APopconfirm: typeof import('ant-design-vue/es')['Popconfirm']
     APopover: typeof import('ant-design-vue/es')['Popover']
     ApplymentChannelCard: typeof import('./../shared/components/applyment/ApplymentChannelCard.vue')['default']
+    ApplymentChannelStatus: typeof import('./../shared/components/applyment/ApplymentChannelStatus.vue')['default']
     ApplymentDefinitionEditor: typeof import('./../shared/components/applyment/ApplymentDefinitionEditor.vue')['default']
     ApplymentFields: typeof import('./../shared/components/applyment/ApplymentFields.vue')['default']
     ApplymentPage: typeof import('./../shared/components/applyment/ApplymentPage.vue')['default']

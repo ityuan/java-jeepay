@@ -18,7 +18,8 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  // 不把 OAuth 的 code/state 查询串固定到 history base，后续导航不能重新带回旧授权码。
+  history: createWebHashHistory(window.location.pathname),
   routes,
 })
 

@@ -41,6 +41,18 @@ public class RefundOrderProcessService {
     public boolean handleRefundOrder4Channel(ChannelRetMsg channelRetMsg, RefundOrder refundOrder){
         boolean updateOrderSuccess = true; //默认更新成功
         String refundOrderId = refundOrder.getRefundOrderId();
+        boolean success = channelRetMsg.getChannelState() == ChannelRetMsg.ChannelState.CONFIRM_SUCCESS;
+        boolean failed = channelRetMsg.getChannelState() == ChannelRetMsg.ChannelState.CONFIRM_FAIL;
+        if (success || failed) {
+            RefundOrder current = refundOrderService.getById(refundOrderId);
+            if (current == null) return false;
+            if (current.getState() == RefundOrder.STATE_SUCCESS || current.getState() == RefundOrder.STATE_FAIL)
+                return success ? current.getState() == RefundOrder.STATE_SUCCESS : current.getState() == RefundOrder.STATE_FAIL;
+            // 已验签的终态通知可能先于同步响应落库，或同步落库曾失败。
+            if (current.getState() == RefundOrder.STATE_INIT) {
+                refundOrderService.updateInit2Ing(refundOrderId, channelRetMsg.getChannelOrderId());
+            }
+        }
         // 明确退款成功
         if(channelRetMsg.getChannelState() == ChannelRetMsg.ChannelState.CONFIRM_SUCCESS) {
             updateOrderSuccess = refundOrderService.updateIng2Success(refundOrderId, channelRetMsg.getChannelOrderId());

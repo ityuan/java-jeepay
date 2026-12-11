@@ -164,7 +164,7 @@ public abstract class AbstractPayOrderController extends ApiController {
             }
 
             // 根据支付方式， 查询出 该商户 可用的支付接口
-            MchPayPassage mchPayPassage = mchPayPassageService.findMchPayPassage(mchAppConfigContext.getMchNo(), mchAppConfigContext.getAppId(), wayCode);
+            MchPayPassage mchPayPassage = findPayPassage(mchAppConfigContext, wayCode);
             if(mchPayPassage == null){
                 throw new BizException("商户应用不支持该支付方式");
             }
@@ -284,6 +284,10 @@ public abstract class AbstractPayOrderController extends ApiController {
      * 校验： 商户的支付方式是否可用
      * 返回： 支付接口
      * **/
+    protected MchPayPassage findPayPassage(MchAppConfigContext context,String wayCode) {
+        return mchPayPassageService.findMchPayPassage(context.getMchNo(),context.getAppId(),wayCode);
+    }
+
     private IPaymentService checkMchWayCodeAndGetService(MchAppConfigContext mchAppConfigContext, MchPayPassage mchPayPassage){
 
         // 接口代码

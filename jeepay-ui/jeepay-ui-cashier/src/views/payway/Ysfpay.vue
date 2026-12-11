@@ -86,7 +86,7 @@ export default {
         }
 
       }).catch(res => {
-        that.$router.push({name: config.errorPageRouteName, params: {errInfo: res.msg}})
+        that.$router.push({name: config.errorPageRouteName, query: { errInfo: res.msg}})
       });
     },
 

@@ -14,6 +14,11 @@ import java.time.Duration;
 @Component
 @Slf4j
 public class HuifupayClient {
+    public static final String HOSTING_PREORDER = "/v2/trade/hosting/payment/preorder";
+    public static final String HOSTING_QUERY = "/v2/trade/hosting/payment/queryorderinfo";
+    public static final String HOSTING_CLOSE = "/v2/trade/hosting/payment/close";
+    public static final String HOSTING_REFUND = "/v2/trade/hosting/payment/htRefund";
+    public static final String HOSTING_REFUND_QUERY = "/v2/trade/hosting/payment/queryRefundInfo";
     public static final String JSPAY = "/v3/trade/payment/jspay";
     public static final String MICROPAY = "/v3/trade/payment/micropay";
     public static final String QUERY = "/v3/trade/payment/scanpay/query";
@@ -25,6 +30,11 @@ public class HuifupayClient {
 
     public JSONObject post(HuifupayIsvParams config, String path, JSONObject data) throws Exception {
         URI base = base(config);
+        if (java.util.Set.of("/v2/merchant/busi/open", "/v2/merchant/busi/modify").contains(path)) {
+            data = com.jeequan.jeepay.core.model.applyment.HuifupayApplymentSchema.businessRequest(data);
+            data.put("union_conf_list", com.jeequan.jeepay.core.model.applyment.HuifupayMerchantBusiness.unionConfiguration(
+                    (JSONObject) JSONObject.toJSON(config)));
+        }
         JSONObject envelope = new JSONObject();
         envelope.put("sys_id", config.getSysId());
         envelope.put("product_id", config.getProductId());

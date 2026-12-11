@@ -6,10 +6,11 @@
           <a-form ref="configFormModel">
             <a-row>
               <a-col :span="8" :offset="1" :key="config" v-for="(item, config) in vdata.configData">
-                <a-form-item :label="item.configName">
+                <a-form-item :label="item.configName" :extra="item.configKey === 'cashierSiteUrl' ? item.configDesc : undefined">
                   <a-input
                     :type="item.type === 'text' ? 'text' : 'textarea'"
                     v-model:value="item.configVal"
+                    :placeholder="item.configKey === 'cashierSiteUrl' ? 'https://cashier.07903.cn' : undefined"
                     autocomplete="off"
                   />
                 </a-form-item>
@@ -47,7 +48,7 @@ function detail() {
   // 获取基本信息
   getConfigs(vdata.groupKey).then((res) => {
     vdata.configData = res
-    vdata.groupKey = res[0].groupKey
+    if (res.length) vdata.groupKey = res[0].groupKey
   })
 }
 detail()

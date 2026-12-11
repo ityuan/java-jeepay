@@ -17,7 +17,7 @@ export function getChannelUserId (redirectData) {
   return request.request({
     url: '/api/cashier/channelUserId',
     method: 'POST',
-    data: Object.assign({ wayCode: wayCode.getPayWay().wayCode, token: config.cacheToken }, redirectData)
+    data: { wayCode: wayCode.getPayWay().wayCode, token: config.cacheToken, code: redirectData.code, auth_code: redirectData.auth_code, state: redirectData.state }
   })
 }
 
@@ -30,7 +30,7 @@ export function getPayPackage (amount) {
       wayCode: wayCode.getPayWay().wayCode,
       token: config.cacheToken,
       amount: amount,
-      channelUserId: channelUserIdUtil.getChannelUserId()
+      authToken: channelUserIdUtil.getAuthToken()
     }
   })
 }

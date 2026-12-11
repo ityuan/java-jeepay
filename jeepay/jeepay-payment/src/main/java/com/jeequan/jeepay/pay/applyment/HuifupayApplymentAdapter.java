@@ -50,34 +50,49 @@ public class HuifupayApplymentAdapter {
         products.put("WX", product(array(data, "wx_conf_result_list"), "wx_conf_status"));
         products.put("ALI", product(array(data, "ali_conf_result_list"), "ali_conf_status"));
         result.put("products", products);
-        JSONObject realNames = new JSONObject(); JSONArray confirmLinks = new JSONArray();
+        JSONObject realNames = new JSONObject(), realNameReasons = new JSONObject(); JSONArray confirmLinks = new JSONArray();
         for (String channel : List.of("WX", "ALI")) {
             JSONArray entries = array(data, "WX".equals(channel) ? "wx_conf_result_list" : "ali_conf_result_list");
-            JSONArray states = new JSONArray();
+            JSONArray states = new JSONArray(), reasons = new JSONArray();
             for (int i = 0; i < entries.size(); i++) {
                 JSONObject entry = entries.getJSONObject(i); String state = entry.getString("real_name_applyment_stat");
                 if (state != null && !states.contains(state)) states.add(state);
+                String reason = entry.getString("real_name_applyment_desc");
+                if (reason != null && !reason.isBlank() && !reasons.contains(reason)) reasons.add(reason);
                 String link = confirmationLink(entry.getString("qrcode_data"));
                 if (link != null && !confirmLinks.contains(link)) confirmLinks.add(link);
             }
             realNames.put(channel, states);
+            realNameReasons.put(channel, reasons);
         }
-        result.put("realNameStates", realNames); result.put("confirmLinks", confirmLinks);
+        result.put("realNameStates", realNames); result.put("realNameReasons", realNameReasons); result.put("confirmLinks", confirmLinks);
         JSONArray links = new JSONArray(); String sign = "UNKNOWN";
         JSONArray agreements = array(data, "agreement_info_list");
+        JSONArray agreementDetails = new JSONArray();
         if (!agreements.isEmpty()) {
             sign = "SIGNED";
             for (int i = 0; i < agreements.size(); i++) {
                 JSONObject a = agreements.getJSONObject(i);
                 String type = a.getString("agreement_type"), con = a.getString("con_stat");
-                if ("0".equals(type)) {
-                    if (!"5".equals(con)) sign = Set.of("6", "7", "8", "2").contains(con == null ? "" : con) ? "FAILED" : "PROCESSING";
-                } else if (!Set.of("1", "3").contains(type == null ? "" : type)) sign = "UNKNOWN";
+                String state = "0".equals(type) ? switch (con == null ? "" : con) {
+                    case "5" -> "SIGNED";
+                    case "3" -> "PENDING";
+                    case "4" -> "PROCESSING";
+                    case "2", "6", "7", "8" -> "FAILED";
+                    default -> "UNKNOWN";
+                } : Set.of("1", "3").contains(type == null ? "" : type) ? "NOT_REQUIRED" : "UNKNOWN";
+                if ("FAILED".equals(state)) sign = "FAILED";
+                else if (!"FAILED".equals(sign) && "UNKNOWN".equals(state)) sign = "UNKNOWN";
+                else if (!Set.of("FAILED", "UNKNOWN").contains(sign) && Set.of("PENDING", "PROCESSING").contains(state)) sign = "PROCESSING";
                 String link = safeLink(a.getString("agreement_link"));
                 if (link != null) links.add(link);
+                JSONObject item = new JSONObject();
+                item.put("name", a.getString("agreement_name")); item.put("type", type);
+                item.put("state", state); item.put("channelState", con); item.put("link", link);
+                agreementDetails.add(item);
             }
         }
-        result.put("signState", sign); result.put("signLinks", links); return result;
+        result.put("signState", sign); result.put("signLinks", links); result.put("agreements", agreementDetails); return result;
     }
     private static String product(JSONArray list, String status) {
         if (list.isEmpty()) return "NOT_CONFIRMED";

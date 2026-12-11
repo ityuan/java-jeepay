@@ -16,8 +16,12 @@ public class HuifupayPayOrderQueryService implements IPayOrderQueryService {
     @Override public ChannelRetMsg query(PayOrder order, MchAppConfigContext context) throws Exception {
         HuifupayConfig config = HuifupayConfig.from(context);
         try {
-            JSONObject response = client.post(config.isv(), HuifupayClient.QUERY,
-                    HuifupayKit.original(config, order.getPayOrderId(), order.getCreatedAt()));
+            boolean hosting = HuifupayHosting.isHosting(order.getWayCode());
+            JSONObject data = HuifupayKit.original(config, order.getPayOrderId(), order.getCreatedAt());
+            if (hosting) HuifupayHosting.addRequest(data);
+            JSONObject response = client.post(config.isv(), hosting ? HuifupayClient.HOSTING_QUERY : HuifupayClient.QUERY, data);
+            if (hosting) HuifupayHosting.validateRequest(response, data);
+            if (hosting) return HuifupayHosting.queried(response, config, order);
             HuifupayKit.validate(response, config, order.getPayOrderId(), order.getCreatedAt(), order.getAmount(), true, false);
             return HuifupayKit.result(response);
         } catch (Exception e) {

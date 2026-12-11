@@ -18,6 +18,8 @@ package com.jeequan.jeepay.pay.ctrl.qr;
 import com.alibaba.fastjson.JSON;
 import com.jeequan.jeepay.core.constants.CS;
 import com.jeequan.jeepay.core.entity.PayOrder;
+import com.jeequan.jeepay.core.entity.MchPayPassage;
+import com.jeequan.jeepay.pay.service.CashierChannelService;
 import com.jeequan.jeepay.core.exception.BizException;
 import com.jeequan.jeepay.core.model.ApiRes;
 import com.jeequan.jeepay.core.model.QRCodeParams;
@@ -25,7 +27,6 @@ import com.jeequan.jeepay.core.service.IMchQrcodeManager;
 import com.jeequan.jeepay.core.utils.JeepayKit;
 import com.jeequan.jeepay.core.utils.SeqKit;
 import com.jeequan.jeepay.core.utils.SpringBeansUtil;
-import com.jeequan.jeepay.pay.channel.IChannelUserService;
 import com.jeequan.jeepay.pay.ctrl.payorder.AbstractPayOrderController;
 import com.jeequan.jeepay.pay.model.MchAppConfigContext;
 import com.jeequan.jeepay.pay.rqrs.payorder.UnifiedOrderRQ;
@@ -56,6 +57,7 @@ public class QrCashierController extends AbstractPayOrderController {
     @Autowired private ConfigContextQueryService configContextQueryService;
     @Autowired private SysConfigService sysConfigService;
     @Autowired private PayMchNotifyService payMchNotifyService;
+    @Autowired private CashierChannelService cashierChannels;
 
     /**
      * 返回 oauth2【获取uerId跳转地址】
@@ -70,8 +72,7 @@ public class QrCashierController extends AbstractPayOrderController {
         String redirectUrlEncode = sysConfigService.getDBApplicationConfig().genOauth2RedirectUrlEncode(this.getToken());
 
         //获取接口并返回数据
-        IChannelUserService channelUserService = getServiceByWayCode(getWayCode(), "ChannelUserService", IChannelUserService.class);
-        return ApiRes.ok(channelUserService.buildUserRedirectUrl(redirectUrlEncode, mchAppConfigContext));
+        return ApiRes.ok(cashierChannels.redirect(getToken(),getWayCode(),redirectUrlEncode,mchAppConfigContext));
 
     }
 
@@ -86,8 +87,7 @@ public class QrCashierController extends AbstractPayOrderController {
 
         String wayCode = getWayCode();
 
-        IChannelUserService channelUserService = getServiceByWayCode(wayCode, "ChannelUserService", IChannelUserService.class);
-        return ApiRes.ok(channelUserService.getChannelUserId(getReqParamJSON(), mchAppConfigContext));
+        return ApiRes.ok(cashierChannels.exchange(getToken(),wayCode,getReqParamJSON(),mchAppConfigContext));
 
     }
 
@@ -139,7 +139,7 @@ public class QrCashierController extends AbstractPayOrderController {
     /** 获取支付宝的 支付参数 **/
     private ApiRes packageAlipayPayPackage(PayOrder payOrder){
 
-        String channelUserId = getValStringRequired("channelUserId");
+        String channelUserId = cashierChannels.identity(getToken(),getWayCode(),getValStringRequired("authToken"),commonQueryInfoMchAppConfigContext()).openid();
         AliJsapiOrderRQ rq = new AliJsapiOrderRQ();
         this.commonSetRQ(rq, payOrder);
         rq.setBuyerUserId(channelUserId);
@@ -150,7 +150,7 @@ public class QrCashierController extends AbstractPayOrderController {
     /** 获取微信的 支付参数 **/
     private ApiRes packageWxpayPayPackage(PayOrder payOrder){
 
-        String openId = getValStringRequired("channelUserId");
+        String openId = cashierChannels.identity(getToken(),getWayCode(),getValStringRequired("authToken"),commonQueryInfoMchAppConfigContext()).openid();
         WxJsapiOrderRQ rq = new WxJsapiOrderRQ();
         this.commonSetRQ(rq, payOrder);
         rq.setOpenid(openId);
@@ -187,17 +187,13 @@ public class QrCashierController extends AbstractPayOrderController {
 
 
 
-    private <T> T getServiceByWayCode(String wayCode, String serviceSuffix, Class<T> cls){
-
-        if(CS.PAY_WAY_CODE.ALI_JSAPI.equals(wayCode)){
-            return SpringBeansUtil.getBean(CS.IF_CODE.ALIPAY + serviceSuffix, cls);
-        }else if(CS.PAY_WAY_CODE.WX_JSAPI.equals(wayCode)){
-            return SpringBeansUtil.getBean(CS.IF_CODE.WXPAY + serviceSuffix, cls);
-        }
-
-        return null;
+    @Override
+    protected MchPayPassage findPayPassage(MchAppConfigContext context,String wayCode) {
+        MchPayPassage passage=super.findPayPassage(context,wayCode);
+        var identity=cashierChannels.identity(getToken(),wayCode,getValStringRequired("authToken"),context);
+        if(passage==null||!identity.ifCode().equals(passage.getIfCode()))throw new BizException("支付通道已变化，请重新扫码授权");
+        return passage;
     }
-
 
     private QRCodeParams tokenConvert(){
         QRCodeParams qrCodeParams = JSON.parseObject(JeepayKit.aesDecode(getToken()), QRCodeParams.class); //解析token

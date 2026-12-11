@@ -132,6 +132,9 @@ public class MchApplymentService {
             JSONObject trusted = JSON.parseObject(crypto.decrypt(account.getString("resultCipher"), "result:" + account.getLongValue("id")));
             result.put("signLinks", trusted.getJSONArray("signLinks"));
             result.put("products", trusted.getJSONObject("products"));
+            result.put("channelAuditState", trusted.getString("auditState"));
+            result.put("agreements", trusted.getJSONArray("agreements"));
+            result.put("realNameReasons", trusted.getJSONObject("realNameReasons"));
             result.put("realNameStates", trusted.getJSONObject("realNameStates"));
             result.put("confirmLinks", trusted.getJSONArray("confirmLinks"));
         }
@@ -144,8 +147,12 @@ public class MchApplymentService {
         if("REJECTED".equals(row.getString("reviewState")))items.add("平台审核已驳回，请按原因修改后重新送审");
         if (!"APPROVED".equals(row.getString("basicState"))) items.add("开户尚未审核通过");
         if(row.containsKey("wxConfigState") && !Set.of("NOT_REQUIRED","SUCCESS").contains(row.getString("wxConfigState")))items.add("微信商户配置尚未核验成功");
-        if (!"OPENED".equals(row.getString("busiState"))) items.add("支付业务开通结果尚未确认");
-        if (!Set.of("SIGNED", "NOT_REQUIRED").contains(row.getString("signState"))) items.add("协议签署状态尚未确认");
+        if (!"OPENED".equals(row.getString("busiState"))) items.add("业务开通申请尚未全部完成，各支付业务结果请查看上方渠道状态");
+        if (!Set.of("SIGNED", "NOT_REQUIRED").contains(row.getString("signState"))) {
+            JSONArray agreements=row.getJSONArray("agreements");
+            boolean pending=agreements!=null && agreements.stream().anyMatch(value->"PENDING".equals(((JSONObject)value).getString("state")));
+            items.add(pending?"汇付电子协议待签署，请在「签约与配置」查看各协议及签署入口":"汇付协议尚未确认全部签署完成");
+        }
         if (!"SUCCESS".equals(row.getString("configState"))) items.add("支付参数尚未同步");
         items.add("支付方式授权/终端备案及费率请在应用支付配置中核验，通道需显式启用");
         return items;
@@ -317,6 +324,7 @@ public class MchApplymentService {
                 // 商户只送平台审核；费率与上游回调配置不阻止送审，也不创建任何渠道任务。
                 HuifupayApplymentSchema.normalize(row.getString("merchantType"),frozen.getJSONObject("basic"),true);
                 HuifupayApplymentSchema.reviewBusiness(frozen.getJSONObject("business"));
+                HuifupayWechatFeeRules.normalize(frozen.getJSONObject("business"),frozen.getJSONObject("basic"),row.getString("merchantType"),false);
                 HuifupayWechatConfig.validateScenes(frozen.getJSONObject("business"));HuifupayWechatConfig.plan(frozen,true);
                 validateStoredMaterials(id,frozen.getJSONObject("basic"));validateStoredMaterials(id,frozen.getJSONObject("business"));
                 repo.jdbc().update("UPDATE t_mch_applyment SET review_state='PENDING',review_action=?,review_revision=current_revision,review_reason=NULL,reviewed_uid=NULL,reviewed_at=NULL,version=version+1 WHERE id=?",action,id);
@@ -325,6 +333,7 @@ public class MchApplymentService {
                 return detail(id,actor);
             }
             notificationUrl();
+            if(open||frozen.getBooleanValue("autoOpenBusiness")) HuifupayWechatFeeRules.normalize(frozen.getJSONObject("business"),frozen.getJSONObject("basic"),row.getString("merchantType"),true);
             HuifupayWechatConfig.validateScenes(frozen.getJSONObject("business"));
             HuifupayWechatConfig.plan(frozen,true);
             JSONObject data = HuifupayApplymentSchema.normalize(open ? "BUSINESS" : row.getString("merchantType"), snapshot(row).getJSONObject(open ? "business" : "basic"), true);
@@ -339,6 +348,7 @@ public class MchApplymentService {
                 // 明确失败的业务开通可重试同一资料；行锁和 version 阻止重复点击。
                 dedup += ":retry:" + row.getLongValue("version");
             }
+            if(open)data=HuifupayWechatFeeRules.normalize(data,frozen.getJSONObject("basic"),row.getString("merchantType"),true);
             validateStoredMaterials(id, data);
             if (open && row.getString("busiApplyNo") != null) data.put("_modify", true);
             repo.jdbc().update("UPDATE t_mch_applyment SET review_state='APPROVED',review_revision=current_revision,reviewed_uid=?,reviewed_at=CURRENT_TIMESTAMP(3) WHERE id=?",actor.userId(),id);
@@ -369,7 +379,7 @@ public class MchApplymentService {
         currentIdentity(row);isvConfig(row);
         JSONObject payload=snapshot(row);
         JSONObject business=command.containsKey("business")?command.getJSONObject("business"):payload.getJSONObject("business");
-        payload.put("business",HuifupayApplymentSchema.normalize("BUSINESS",business,true));
+        payload.put("business",HuifupayWechatFeeRules.normalize(HuifupayApplymentSchema.normalize("BUSINESS",business,true),payload.getJSONObject("basic"),row.getString("merchantType"),true));
         if(command.containsKey("wxMerchantConfig"))payload.put("wxMerchantConfig",HuifupayWechatConfig.normalize(command.getJSONObject("wxMerchantConfig")));
         HuifupayWechatConfig.validateScenes(payload.getJSONObject("business"));HuifupayWechatConfig.plan(payload,true);
         if(payload.containsKey("wxMerchantConfig"))payload.put("wxConfigBefore",currentWechatIds(row.getString("appId")));
@@ -393,16 +403,18 @@ public class MchApplymentService {
                 || row.getString("channelMchNo").isBlank()) return;
         JSONObject payload=snapshot(row);
         if(!payload.getBooleanValue("autoOpenBusiness")) return;
-        try { HuifupayWechatConfig.validateScenes(payload.getJSONObject("business")); }
+        try { HuifupayWechatConfig.validateScenes(payload.getJSONObject("business"));
+            HuifupayWechatFeeRules.normalize(payload.getJSONObject("business"),payload.getJSONObject("basic"),row.getString("merchantType"),true);
+        }
         catch(BizException unsupported) {
-            repo.jdbc().update("UPDATE t_mch_applyment SET busi_state='REJECTED',last_error_code='UNSUPPORTED_PAY_SCENE',version=version+1 WHERE id=?",row.getLongValue("id"));
-            log(row.getLongValue("id"),"AUTO_OPEN_BLOCKED","原业务场景已不受支持，请编辑业务配置后重试",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));return;
+            repo.jdbc().update("UPDATE t_mch_applyment SET busi_state='REJECTED',last_error_code='INVALID_WECHAT_BUSINESS',version=version+1 WHERE id=?",row.getLongValue("id"));
+            log(row.getLongValue("id"),"AUTO_OPEN_BLOCKED","原支付场景或微信费率规则不可用，请编辑业务配置并重新审核",new ApplymentActor("SYSTEM",0L,row.getString("mchNo")));return;
         }
         JSONObject rev=repo.one("SELECT frozen_at FROM t_mch_applyment_revision WHERE applyment_id=? AND revision_no=?",row.getLongValue("id"),row.getIntValue("currentRevision"));
         if(rev==null || rev.get("frozenAt")==null) return;
         String dedup="OPEN:"+row.getLongValue("id")+":"+row.getIntValue("currentRevision");
         if(repo.one("SELECT id FROM t_mch_applyment_task WHERE dedup_key=?",dedup)!=null) return;
-        JSONObject data=HuifupayApplymentSchema.normalize("BUSINESS",payload.getJSONObject("business"),true);
+        JSONObject data=HuifupayWechatFeeRules.normalize(HuifupayApplymentSchema.normalize("BUSINESS",payload.getJSONObject("business"),true),payload.getJSONObject("basic"),row.getString("merchantType"),true);
         validateStoredMaterials(row.getLongValue("id"),data);
         queueMaterials(row,payload);
         long openedTask=enqueue(row,"OPEN",dedup,data);
@@ -425,8 +437,17 @@ public class MchApplymentService {
         return tasks.size()==HuifupayWechatConfig.plan(snapshot(row),false).size()?"SUCCESS":"NOT_STARTED";
     }
     public boolean wechatConfigReady(JSONObject row) {return Set.of("NOT_REQUIRED","SUCCESS").contains(wechatConfigState(row));}
+    /** 微信配置只依赖微信业务开通，不依赖其他产品及汇付电子协议；部分完成的结果必须属于当前版本。 */
+    public boolean wechatBusinessOpened(JSONObject row) {
+        if(row.get("sourceApplymentId")!=null || !"APPROVED".equals(row.getString("basicState")))return false;
+        if("OPENED".equals(row.getString("busiState")))return true;
+        if(!"REVIEWING".equals(row.getString("busiState")) || row.getString("resultCipher")==null)return false;
+        JSONObject result=JSON.parseObject(crypto.decrypt(row.getString("resultCipher"),"result:"+row.getLongValue("id")));
+        return result.getIntValue("businessRevision")==row.getIntValue("currentRevision")
+                && result.getJSONObject("products")!=null && "OPENED".equals(result.getJSONObject("products").getString("WX"));
+    }
     public void enqueueWechatConfigs(JSONObject row) {
-        if(row.get("sourceApplymentId")!=null || !"OPENED".equals(row.getString("busiState")))return;
+        if(!wechatBusinessOpened(row))return;
         for(JSONObject data:HuifupayWechatConfig.plan(snapshot(row),true)) {
             String key="WX_CONFIG:"+row.getLongValue("id")+":"+row.getIntValue("currentRevision")+":"+ApplymentCrypto.digest(data.toJSONString());
             long task=enqueue(row,"WX_CONFIG",key,data);

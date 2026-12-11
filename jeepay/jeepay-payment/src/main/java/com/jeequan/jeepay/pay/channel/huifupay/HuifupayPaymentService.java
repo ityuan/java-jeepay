@@ -20,7 +20,7 @@ import java.util.Set;
 
 @Service
 public class HuifupayPaymentService extends AbstractPaymentService {
-    private static final Set<String> WAYS = Set.of(CS.PAY_WAY_CODE.WX_JSAPI, CS.PAY_WAY_CODE.WX_LITE,
+    private static final Set<String> WAYS = Set.of(CS.PAY_WAY_CODE.HUIFU_CASHIER, CS.PAY_WAY_CODE.WX_JSAPI, CS.PAY_WAY_CODE.WX_LITE,
             CS.PAY_WAY_CODE.WX_BAR, CS.PAY_WAY_CODE.ALI_JSAPI, CS.PAY_WAY_CODE.ALI_QR, CS.PAY_WAY_CODE.ALI_BAR);
     @Autowired private HuifupayClient client;
     @Override public String getIfCode() { return CS.IF_CODE.HUIFUPAY; }
@@ -39,6 +39,7 @@ public class HuifupayPaymentService extends AbstractPaymentService {
 
     @Override public AbstractRS pay(UnifiedOrderRQ rq, PayOrder order, MchAppConfigContext context) throws Exception {
         HuifupayConfig config = HuifupayConfig.from(context);
+        if (HuifupayHosting.isHosting(order.getWayCode())) return hostingPay((HuifuCashierOrderRQ) rq, order, config);
         JSONObject data = buildRequest(rq, order, config, getNotifyUrl(order.getPayOrderId()));
         UnifiedOrderRS response = newResponse(order.getWayCode());
         try {
@@ -58,6 +59,41 @@ public class HuifupayPaymentService extends AbstractPaymentService {
             response.setChannelRetMsg(ret);
         }
         return response;
+    }
+
+    private AbstractRS hostingPay(HuifuCashierOrderRQ rq, PayOrder order, HuifupayConfig config) throws Exception {
+        JSONObject data = HuifupayHosting.preorder(rq, order, config, getNotifyUrl(order.getPayOrderId()));
+        HuifuCashierOrderRS rs = new HuifuCashierOrderRS();
+        try {
+            JSONObject result = client.post(config.isv(), HuifupayClient.HOSTING_PREORDER, data);
+            HuifupayHosting.validatePreorder(result, config, order);
+            if (HuifupayKit.accepted(result)) {
+                String url = HuifupayHosting.jumpUrl(result);
+                switch (org.apache.commons.lang3.StringUtils.defaultIfBlank(rq.getPayDataType(), CS.PAY_DATA_TYPE.PAY_URL)) {
+                    case CS.PAY_DATA_TYPE.CODE_URL -> rs.setCodeUrl(url);
+                    case CS.PAY_DATA_TYPE.CODE_IMG_URL -> rs.setCodeImgUrl(sysConfigService.getDBApplicationConfig().genScanImgUrl(url));
+                    default -> rs.setPayUrl(url);
+                }
+                ChannelRetMsg ret = ChannelRetMsg.waiting();
+                ret.setChannelOrderId(result.getString("pre_order_id"));
+                ret.setChannelOriginResponse(result.toJSONString());
+                ret.setChannelAttach(rs.buildPayData());
+                ret.setNeedQuery(true);
+                rs.setChannelRetMsg(ret);
+            } else {
+                // 官方明确的参数错误/业务执行失败允许重建订单；重复流水或系统异常仍须查单。
+                ChannelRetMsg ret = java.util.Set.of("10000000", "90000000").contains(StringUtils.defaultString(result.getString("resp_code")))
+                        ? ChannelRetMsg.confirmFail(null, result.getString("resp_code"), result.getString("resp_desc"))
+                        : HuifupayKit.result(result);
+                ret.setChannelOriginResponse(result.toJSONString());
+                rs.setChannelRetMsg(ret);
+            }
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            ChannelRetMsg ret = ChannelRetMsg.unknown("汇付统一收银台下单结果待确认，请查询订单");
+            ret.setNeedQuery(true); rs.setChannelRetMsg(ret);
+        }
+        return rs;
     }
 
     static JSONObject buildRequest(UnifiedOrderRQ rq, PayOrder order, HuifupayConfig config, String notifyUrl) {

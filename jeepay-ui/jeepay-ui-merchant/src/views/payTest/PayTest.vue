@@ -137,6 +137,15 @@
           <div class="paydemo-type-body">
             <div
               class="paydemo-type color-change"
+              v-show="vdata.appPaywayList.includes('HUIFU_CASHIER')"
+              @click="changeCurrentWayCode('HUIFU_CASHIER', 'codeImgUrl')"
+              :class="{ this: vdata.currentWayCode === 'HUIFU_CASHIER' }"
+            >
+              <img src="@/assets/payTestImg/qr_cashier.svg" class="paydemo-type-img" />
+              <span class="color-change">汇付统一收银台</span>
+            </div>
+            <div
+              class="paydemo-type color-change"
               v-show="
                 vdata.appPaywayList.indexOf('WX_JSAPI') >= 0 ||
                 vdata.appPaywayList.indexOf('ALI_JSAPI') >= 0
@@ -424,7 +433,8 @@ function showQtTitle() {
   if (
     vdata.appPaywayList.toString().indexOf('WX') !== -1 ||
     vdata.appPaywayList.toString().indexOf('ALI') !== -1 ||
-    vdata.appPaywayList.toString().indexOf('PP_PC') !== -1
+    vdata.appPaywayList.toString().indexOf('PP_PC') !== -1 ||
+    vdata.appPaywayList.includes('HUIFU_CASHIER')
   ) {
     return true
   } else {

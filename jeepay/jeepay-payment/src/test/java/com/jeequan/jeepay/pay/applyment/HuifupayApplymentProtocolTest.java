@@ -12,6 +12,21 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HuifupayApplymentProtocolTest {
+    @Test void openedWechatDoesNotImplyApplicationApprovedOrContractsSigned() {
+        var data=JSON.parseObject("{\"apply_status\":\"P\",\"wx_conf_result_list\":[{\"wx_conf_status\":\"S\",\"real_name_applyment_stat\":\"APPLYMENT_STATE_FREEZED\",\"real_name_applyment_desc\":\"该主体已完成注册，请联系管理员授权\"}],\"agreement_info_list\":[{\"agreement_type\":\"0\",\"agreement_name\":\"账户使用承诺书\",\"con_stat\":\"3\"},{\"agreement_type\":\"0\",\"agreement_name\":\"入网协议\",\"con_stat\":\"3\",\"agreement_link\":\"javascript:alert(1)\"}]}");
+        var state=HuifupayApplymentAdapter.status(data);
+        assertEquals("REVIEWING",state.getString("auditState"));
+        assertEquals("OPENED",state.getJSONObject("products").getString("WX"));
+        assertEquals("PROCESSING",state.getString("signState"));
+        assertEquals(2,state.getJSONArray("agreements").size());
+        assertEquals("PENDING",state.getJSONArray("agreements").getJSONObject(0).getString("state"));
+        assertNull(state.getJSONArray("agreements").getJSONObject(1).getString("link"));
+        assertTrue(state.getJSONObject("realNameReasons").getJSONArray("WX").getString(0).contains("管理员授权"));
+        for(String contracts:List.of("[{\"agreement_type\":\"0\",\"con_stat\":\"8\"},{\"agreement_type\":\"0\",\"con_stat\":\"3\"}]", "[{\"agreement_type\":\"0\",\"con_stat\":\"3\"},{\"agreement_type\":\"0\",\"con_stat\":\"8\"}]")) {
+            data.put("agreement_info_list",contracts);
+            assertEquals("FAILED",HuifupayApplymentAdapter.status(data).getString("signState"));
+        }
+    }
     @Test void transientNotificationStorageFailureRequestsProviderRetry() {
         var service=org.mockito.Mockito.mock(HuifupayApplymentNotifyService.class);
         var controller=new ApplymentNotifyController(service);
@@ -66,4 +81,30 @@ class HuifupayApplymentProtocolTest {
         assertEquals("FILE-TEST",client.picture(cfg,data,"test-bytes".getBytes(StandardCharsets.UTF_8),"image/png").getString("file_id"));
         envelope.put("sign","invalid");assertThrows(SecurityException.class,()->client.picture(cfg,data,"test-bytes".getBytes(StandardCharsets.UTF_8),"image/png"));
     }
+    @Test void unionRatesAreTakenFromProviderAndIncludedInTheSignedBusinessRequest() throws Exception {
+        var gen=KeyPairGenerator.getInstance("RSA");gen.initialize(2048);var pair=gen.generateKeyPair();
+        String privateKey=Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded());
+        String publicKey=Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
+        var cfg=new HuifupayIsvParams();cfg.setSysId("test-isv");cfg.setProductId("test-product");cfg.setPrivateKey(privateKey);cfg.setHuifuPublicKey(publicKey);
+        cfg.setApplymentUnionDebitFeeRate("0.38");cfg.setApplymentUnionCreditFeeRateUp("0.6");cfg.setApplymentUnionCreditFeeRateDown("0.60");
+        var response=JSON.parseObject("{\"resp_code\":\"00000000\"}");
+        var envelope=new JSONObject();envelope.put("data",response);envelope.put("sign",HuifupaySignUtils.sign(response.toJSONString(),privateKey));
+        var client=new HuifupayClient(){@Override protected String send(URI uri,String json) {
+            var sent=JSON.parseObject(json);var data=sent.getJSONObject("data");
+            assertTrue(HuifupaySignUtils.verifyResponse(data.toJSONString(),sent.getString("sign"),publicKey));
+            assertEquals("Y",data.getString("half_pay_host_flag"));
+            assertInstanceOf(String.class,data.get("union_conf_list"));
+            var union=JSON.parseArray(data.getString("union_conf_list"));assertEquals(1,union.size());
+            assertEquals(Set.of("debit_fee_rate","credit_fee_rate_up","credit_fee_rate_down"),union.getJSONObject(0).keySet());
+            assertEquals("0.38",union.getJSONObject(0).getString("debit_fee_rate"));assertEquals("0.60",union.getJSONObject(0).getString("credit_fee_rate_up"));
+            return envelope.toJSONString();
+        }};
+        var original=JSON.parseObject("{\"union_conf_list\":\"[{\\\"debit_fee_rate\\\":\\\"99.99\\\"}]\"}");
+        String before=original.toJSONString();
+        for(String path:List.of("/v2/merchant/busi/open","/v2/merchant/busi/modify"))client.post(cfg,path,original);
+        assertEquals(before,original.toJSONString());
+        cfg.setApplymentUnionDebitFeeRate(null);
+        assertThrows(com.jeequan.jeepay.core.exception.BizException.class,()->client.post(cfg,"/v2/merchant/busi/open",original));
+    }
+
 }

@@ -28,6 +28,14 @@ public class HuifupayRefundService extends AbstractRefundService {
         data.put("req_seq_id", refund.getRefundOrderId());
         data.put("ord_amt", HuifupayKit.amount(refund.getRefundAmount()));
         data.put("notify_url", getNotifyUrl(refund.getRefundOrderId()));
+        if (HuifupayHosting.isHosting(order.getWayCode())) {
+            if (org.apache.commons.lang3.StringUtils.isNotBlank(config.mch().getTerminalDeviceData()))
+                data.put("terminal_device_data", JSONObject.parseObject(config.mch().getTerminalDeviceData()).toJSONString());
+            if (org.apache.commons.lang3.StringUtils.isNotBlank(rq.getClientIp())) {
+                JSONObject risk = new JSONObject(); risk.put("ip_addr", rq.getClientIp());
+                data.put("risk_check_data", risk.toJSONString());
+            }
+        }
         return execute(config, data, refund, false);
     }
     @Override public ChannelRetMsg query(RefundOrder refund, MchAppConfigContext context) throws Exception {
@@ -36,7 +44,12 @@ public class HuifupayRefundService extends AbstractRefundService {
     }
     private ChannelRetMsg execute(HuifupayConfig config, JSONObject data, RefundOrder refund, boolean query) {
         try {
-            JSONObject result = client.post(config.isv(), query ? HuifupayClient.REFUND_QUERY : HuifupayClient.REFUND, data);
+            boolean hosting = HuifupayHosting.isHosting(refund.getWayCode());
+            if (hosting && query) HuifupayHosting.addRequest(data);
+            String path = hosting ? (query ? HuifupayClient.HOSTING_REFUND_QUERY : HuifupayClient.HOSTING_REFUND)
+                    : (query ? HuifupayClient.REFUND_QUERY : HuifupayClient.REFUND);
+            JSONObject result = client.post(config.isv(), path, data);
+            if (hosting && query) HuifupayHosting.validateRequest(result, data);
             HuifupayKit.validate(result, config, refund.getRefundOrderId(), refund.getCreatedAt(), refund.getRefundAmount(), query, true);
             return HuifupayKit.result(result);
         } catch (Exception e) {

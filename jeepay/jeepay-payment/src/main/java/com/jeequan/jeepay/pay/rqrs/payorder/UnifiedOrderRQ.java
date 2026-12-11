@@ -90,7 +90,11 @@ public class UnifiedOrderRQ extends AbstractMchAppRQ {
     /** 返回真实的bizRQ **/
     public UnifiedOrderRQ buildBizRQ(){
 
-        if(CS.PAY_WAY_CODE.ALI_BAR.equals(wayCode)){
+        if (CS.PAY_WAY_CODE.HUIFU_CASHIER.equals(wayCode)) {
+            HuifuCashierOrderRQ bizRQ = JSONObject.parseObject(StringUtils.defaultIfEmpty(this.channelExtra, "{}"), HuifuCashierOrderRQ.class);
+            BeanUtils.copyProperties(this, bizRQ);
+            return bizRQ;
+        } else if(CS.PAY_WAY_CODE.ALI_BAR.equals(wayCode)){
             AliBarOrderRQ bizRQ = JSONObject.parseObject(StringUtils.defaultIfEmpty(this.channelExtra, "{}"), AliBarOrderRQ.class);
             BeanUtils.copyProperties(this, bizRQ);
             return bizRQ;

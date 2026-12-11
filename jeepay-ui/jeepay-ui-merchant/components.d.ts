@@ -45,6 +45,7 @@ declare module 'vue' {
     APagination: typeof import('ant-design-vue/es')['Pagination']
     APopconfirm: typeof import('ant-design-vue/es')['Popconfirm']
     ApplymentChannelCard: typeof import('./../shared/components/applyment/ApplymentChannelCard.vue')['default']
+    ApplymentChannelStatus: typeof import('./../shared/components/applyment/ApplymentChannelStatus.vue')['default']
     ApplymentDefinitionEditor: typeof import('./../shared/components/applyment/ApplymentDefinitionEditor.vue')['default']
     ApplymentFields: typeof import('./../shared/components/applyment/ApplymentFields.vue')['default']
     ApplymentPage: typeof import('./../shared/components/applyment/ApplymentPage.vue')['default']

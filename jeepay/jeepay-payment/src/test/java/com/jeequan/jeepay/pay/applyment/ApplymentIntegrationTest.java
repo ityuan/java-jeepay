@@ -64,7 +64,7 @@ class ApplymentIntegrationTest {
         db.update("INSERT INTO t_mch_app(app_id,app_name,mch_no,state) VALUES ('APP1','应用一','M1',1),('APP2','应用二','M1',1),('OTHER','其他应用','M2',1)");
         db.update("INSERT INTO t_pay_interface_define(if_code,if_name,way_codes,state) VALUES ('huifupay','汇付斗拱','[]',1)");
         db.update("UPDATE t_pay_interface_define SET is_support_applyment=1,applyment_version=?,applyment_params=? WHERE if_code='huifupay'",HuifupayApplymentSchema.VERSION,Files.readString(Path.of("../docs/channel/huifupay/applyment-form.json")));
-        db.update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,state) VALUES (1,'I1','huifupay',?,1)","{\"sysId\":\"isv-test\",\"productId\":\"product-test\",\"privateKey\":\"test-only\",\"huifuPublicKey\":\"test-only\"}");
+        db.update("INSERT INTO t_pay_interface_config(info_type,info_id,if_code,if_params,state) VALUES (1,'I1','huifupay',?,1)","{\"sysId\":\"isv-test\",\"productId\":\"product-test\",\"privateKey\":\"test-only\",\"huifuPublicKey\":\"test-only\",\"applymentUnionDebitFeeRate\":\"0.38\",\"applymentUnionCreditFeeRateUp\":\"0.60\",\"applymentUnionCreditFeeRateDown\":\"0.60\"}");
     }
     JSONObject request(String app) {
         var r=new JSONObject();r.put("appId",app);r.put("merchantType","ENT");r.put("schemaVersion",HuifupayApplymentSchema.VERSION);
@@ -345,6 +345,22 @@ class ApplymentIntegrationTest {
         JSONObject task=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE task_type='SUBMIT'");assertFalse(service.activateSubmission(task.getLongValue("id")));
         assertEquals("REJECTED",service.internal(id).getString("basicState"));assertEquals("LOCAL_MATERIAL_FAILED",service.internal(id).getString("lastErrorCode"));assertEquals("FAILED",service.repository().one("SELECT state FROM t_mch_applyment_task WHERE id=?",task.getLongValue("id")).getString("state"));
     }
+    @Test void enterpriseWechatReviewCannotApproveWithoutMatchingCidAndAutoOpeningUsesConfirmedRule() {
+        JSONObject row=reviewDraft();long id=row.getLongValue("id");JSONObject request=service.form(id,merchant);
+        JSONObject basic=request.getJSONObject("basic");basic.put("ent_type","3");basic.put("reg_capital","10.00");
+        basic.put("card_info","{\"card_type\":\"0\",\"card_name\":\"测试对公账户\",\"card_no\":\"test-account\"}");basic.put("reg_acct_pic",basic.getString("license_pic"));
+        JSONObject business=selfBusiness();business.remove("ali_conf_list");business.put("short_name","测试企业");business.put("wx_conf_list","[{\"pay_scene\":\"4\",\"mcc\":\"5734\",\"is_check_real_name\":\"N\"}]");request.put("business",business);
+        request.put("wxMerchantConfig",JSON.parseObject("{\"wx_woa_app_id\":\"wx1111111111111111\",\"wx_woa_path\":\"https://merchant.example/pay/\"}"));
+        request.put("version",service.internal(id).getLongValue("version"));request.put("schemaVersion",HuifupayApplymentSchema.VERSION);service.save(id,request,merchant);service.command(id,"SUBMIT",service.detail(id,merchant),merchant);
+        JSONObject approval=new JSONObject();approval.put("version",service.internal(id).getLongValue("version"));approval.put("decision","APPROVE");
+        JSONObject confirmed=JSON.parseObject(business.toJSONString());JSONArray entries=JSON.parseArray(confirmed.getString("wx_conf_list"));entries.getJSONObject(0).put("fee_rate","0.70");confirmed.put("wx_conf_list",entries.toJSONString());approval.put("business",confirmed);
+        assertTrue(assertThrows(BizException.class,()->service.review(id,approval,manager)).getMessage().contains("微信费率规则号"));assertEquals("PENDING",service.internal(id).getString("reviewState"));
+        entries.getJSONObject(0).put("fee_rule_id","758");confirmed.put("wx_conf_list",entries.toJSONString());assertThrows(BizException.class,()->service.review(id,approval,manager));
+        entries.getJSONObject(0).put("fee_rule_id","756");confirmed.put("wx_conf_list",entries.toJSONString());service.review(id,approval,manager);
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',channel_mch_no='HF-CID' WHERE id=?",id);service.autoOpenAfterApproval(service.internal(id));
+        JSONObject task=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE applyment_id=? AND task_type='OPEN'",id);assertNotNull(task);
+        JSONObject data=JSON.parseObject(crypto.decrypt(task.getString("requestCipher"),"task:"+task.getLongValue("id")));JSONObject wx=JSON.parseArray(data.getString("wx_conf_list")).getJSONObject(0);assertEquals("756",wx.getString("fee_rule_id"));assertEquals("0.70",wx.getString("fee_rate"));assertFalse(wx.containsKey("mcc"));
+    }
     @Test void simultaneousReviewDecisionsCreateExactlyOneSubmission()throws Exception {
         JSONObject row=reviewDraft();long id=row.getLongValue("id");service.command(id,"SUBMIT",service.detail(id,merchant),merchant);JSONObject approval=decision(id,"APPROVE");
         var executor=Executors.newFixedThreadPool(2);
@@ -371,7 +387,7 @@ class ApplymentIntegrationTest {
         completeBasic(basic);
         var business=JSON.parseObject("{\"wx_conf_list\":\"[{\\\"pay_scene\\\":\\\"1\\\",\\\"fee_rate\\\":\\\"0.60\\\"}]\",\"agreement_info\":\"{\\\"agreement_type\\\":\\\"0\\\",\\\"agreement_model\\\":\\\"TEST\\\"}\",\"sign_user_info\":\"{\\\"type\\\":\\\"LEGAL\\\",\\\"mobile_no\\\":\\\"13800000000\\\"}\"}");
         var wxScenes=new JSONArray();
-        for(String scene:List.of("2","3","4","5")){JSONObject entry=new JSONObject();entry.put("pay_scene",scene);entry.put("fee_rate","0.60");wxScenes.add(entry);}
+        for(String scene:List.of("2","3","4","5")){JSONObject entry=new JSONObject();entry.put("pay_scene",scene);entry.put("fee_rate","0.60");entry.put("mcc","5411");wxScenes.add(entry);}
         business.put("wx_conf_list",wxScenes.toJSONString());
         data.put("wxMerchantConfig",JSON.parseObject("{\"wx_woa_app_id\":\"wx1111111111111111\",\"wx_woa_path\":\"https://merchant.example/pay/\",\"wx_applet_app_id\":\"wx2222222222222222\"}"));
         if(!actor.manager()) {
@@ -392,7 +408,7 @@ class ApplymentIntegrationTest {
             String path=invocation.getArgument(1);JSONObject sent=invocation.getArgument(2);
             var response=new JSONObject();response.put("resp_code","00000000");response.put("huifu_id","HF-FLOW");
             if(path.equals(HuifupayApplymentAdapter.ENT)) {assertEquals("isv-test",sent.getString("upper_huifu_id"));assertEquals("FILE-license_pic",sent.getString("license_pic"));response.put("apply_no","BASIC-FLOW");}
-            else if(path.equals(HuifupayApplymentAdapter.OPEN)) {assertEquals("HF-FLOW",sent.getString("huifu_id"));assertTrue(sent.getString("async_return_url").endsWith("/api/applyments/notify/huifupay"));response.put("apply_no","BUSI-FLOW");}
+            else if(path.equals(HuifupayApplymentAdapter.OPEN)) {assertEquals("[{\"debit_fee_rate\":\"0.38\",\"credit_fee_rate_up\":\"0.60\",\"credit_fee_rate_down\":\"0.60\"}]",sent.getString("union_conf_list"));assertEquals("HF-FLOW",sent.getString("huifu_id"));assertTrue(sent.getString("async_return_url").endsWith("/api/applyments/notify/huifupay"));response.put("apply_no","BUSI-FLOW");}
             else if(path.equals(HuifupayApplymentAdapter.STATUS)) {
                 response.put("apply_status","Y");
                 if("BUSI-FLOW".equals(sent.getString("apply_no"))) {
@@ -463,13 +479,48 @@ class ApplymentIntegrationTest {
         }
         JSONObject response=new JSONObject();response.put("resp_code","00000000");response.put("atu_config_bo_list",records.toJSONString());return response;
     }
-    JSONObject createWechatPlan() {
+    JSONObject wechatPlanRequest() {
         JSONObject request=request("APP1");
         request.put("business",JSON.parseObject("{\"wx_conf_list\":\"[{\\\"pay_scene\\\":\\\"2\\\",\\\"fee_rate\\\":\\\"0.60\\\"},{\\\"pay_scene\\\":\\\"5\\\",\\\"fee_rate\\\":\\\"0.60\\\"}]\"}"));
         request.put("wxMerchantConfig",JSON.parseObject("{\"wx_woa_app_id\":\"wx1111111111111111\",\"wx_woa_path\":\"https://merchant.example/pay/\",\"wx_applet_app_id\":\"wx2222222222222222\",\"wx_woa_secret\":\"private-secret\"}"));
+        return request;
+    }
+    JSONObject createWechatPlan() {
+        JSONObject request=wechatPlanRequest();
         JSONObject row=service.save(null,request,manager);
         service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',busi_state='OPENED',channel_mch_no='HF-WX' WHERE id=?",row.getLongValue("id"));
         row=service.internal(row.getLongValue("id"));service.enqueueWechatConfigs(row);return row;
+    }
+    @Test void openedWechatConfiguresAndSyncsAppIdsWhileOverallApplicationAndAgreementsArePending() throws Exception {
+        JSONObject row=service.save(null,wechatPlanRequest(),manager);long id=row.getLongValue("id");
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',busi_state='REVIEWING',sign_state='PROCESSING',channel_mch_no='HF-WX' WHERE id=?",id);
+        service.enqueueWechatConfigs(service.internal(id));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'",Integer.class));
+        long q=service.enqueue(service.internal(id),"QUERY","wx-before-overall",new JSONObject());
+        JSONObject task=service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",q);
+        JSONObject basic=JSON.parseObject("{\"resp_code\":\"00000000\",\"apply_status\":\"Y\"}");
+        JSONObject business=JSON.parseObject("{\"resp_code\":\"00000000\",\"huifu_id\":\"HF-WX\",\"apply_status\":\"P\",\"wx_conf_result_list\":[{\"pay_scene\":\"2\",\"wx_conf_status\":\"S\"},{\"pay_scene\":\"5\",\"wx_conf_status\":\"S\"}],\"agreement_info_list\":[{\"agreement_type\":\"0\",\"con_stat\":\"3\"}]}");
+        results.queried(task,basic,business,new JSONObject());
+        results.queried(task,basic,business,new JSONObject());
+        assertEquals(2,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'",Integer.class));
+        assertTrue(service.wechatBusinessOpened(service.internal(id)));
+        var stale=service.internal(id);stale.put("currentRevision",stale.getIntValue("currentRevision")+1);
+        assertFalse(service.wechatBusinessOpened(stale));
+        var adapter=org.mockito.Mockito.mock(HuifupayApplymentAdapter.class);
+        org.mockito.Mockito.when(adapter.post(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq("/v2/merchant/busi/config"),org.mockito.ArgumentMatchers.any()))
+                .thenReturn(JSON.parseObject("{\"resp_code\":\"00000000\",\"huifu_id\":\"HF-WX\"}"));
+        org.mockito.Mockito.when(adapter.post(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq("/v2/merchant/busi/config/query"),org.mockito.ArgumentMatchers.any())).thenReturn(wechatConfigResponse(false));
+        var worker=new HuifupayApplymentWorker(service,adapter,results,configs,org.mockito.Mockito.mock(com.jeequan.jeepay.components.mq.vender.IMQSender.class),realNames);
+        for(JSONObject t:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG'"))worker.execute(t);
+        for(JSONObject t:service.repository().rows("SELECT * FROM t_mch_applyment_task WHERE task_type='WX_CONFIG_QUERY'"))worker.execute(t);
+        assertEquals("SUCCESS",service.wechatConfigState(service.internal(id)));
+        var cfg=service.repository().one("SELECT * FROM t_pay_interface_config WHERE info_type=3 AND info_id='APP1'");
+        assertEquals("wx1111111111111111",JSON.parseObject(cfg.getString("ifParams")).getString("wxAppId"));
+        assertEquals("wx2222222222222222",JSON.parseObject(cfg.getString("ifParams")).getString("wxLiteAppId"));
+        assertEquals(0,cfg.getIntValue("state"));
+        assertEquals("REVIEWING",service.internal(id).getString("busiState"));
+        assertEquals("PROCESSING",service.internal(id).getString("signState"));
+        assertNotEquals("SUCCESS",service.internal(id).getString("configState"));
     }
     @Test void wechatConfigurationRequiresVerifiedResultsAndFencesConcurrentLocalAppChanges() {
         JSONObject row=createWechatPlan();long id=row.getLongValue("id");
@@ -609,6 +660,22 @@ class ApplymentIntegrationTest {
         assertEquals(revision,second.getIntValue("revisionNo"));
         assertEquals("QUEUED",service.internal(id).getString("busiState"));
         assertNull(service.internal(id).getString("lastErrorCode"));
+    }
+
+    @Test void nineDigitSignerFailureIsRejectedAndAllowsEditingBusinessWithoutReopeningAccount() {
+        var row=create();long id=row.getLongValue("id");
+        service.repository().jdbc().update("UPDATE t_mch_applyment SET basic_state='APPROVED',channel_mch_no='HF-SIGNER' WHERE id=?",id);
+        long task=service.enqueue(service.internal(id),"OPEN","signer-failure",new JSONObject());
+        results.submitted(service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",task),
+                JSON.parseObject("{\"resp_code\":\"000000120\",\"resp_desc\":\"签约人三要素认证失败\"}"));
+        var current=service.internal(id);
+        assertEquals("REJECTED",current.getString("busiState"));
+        assertEquals("APPROVED",current.getString("basicState"));
+        assertEquals("000000120",current.getString("lastErrorCode"));
+        assertEquals("FAILED",service.repository().one("SELECT * FROM t_mch_applyment_task WHERE id=?",task).getString("state"));
+        var edit=request("APP1");edit.put("version",current.getLongValue("version"));
+        assertDoesNotThrow(()->service.save(id,edit,manager));
+        assertEquals(0,service.repository().jdbc().queryForObject("SELECT COUNT(*) FROM t_mch_applyment_task WHERE applyment_id=? AND task_type='SUBMIT'",Integer.class,id));
     }
 
     @Test void processingBusinessReplyStillBlocksResubmissionAndOpeningIsIndependent() {

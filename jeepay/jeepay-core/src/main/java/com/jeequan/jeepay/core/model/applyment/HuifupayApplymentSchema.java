@@ -124,6 +124,31 @@ public final class HuifupayApplymentSchema {
         }
         data.put(name, entries.toJSONString());
     }
+    /** 业务开通的发送副本：外层数组为字符串，微信实名资料为对象。必须在加签前调用。 */
+    public static JSONObject businessRequest(JSONObject source) {
+        JSONObject result = JSON.parseObject(source.toJSONString());
+        // 统一开启汇付托管收银台；由服务端固定注入，并与其他业务参数一同加签。
+        result.put("half_pay_host_flag", "Y");
+        if (!result.containsKey("wx_conf_list")) return result;
+        JSONArray entries = JSON.parseArray(result.getString("wx_conf_list"));
+        for (int i = 0; i < entries.size(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            Object value = entry.get("wx_real_name_info");
+            if (value == null) continue;
+            JSONObject real = value instanceof JSONObject object ? object : JSON.parseObject(value.toString());
+            if (real.containsKey("finance_institution_flag")) {
+                Object flag = real.get("finance_institution_flag");
+                if (flag instanceof Boolean) {
+                    // 已经是请求所需的布尔值。
+                } else if ("true".equals(flag) || "false".equals(flag)) {
+                    real.put("finance_institution_flag", Boolean.valueOf(flag.toString()));
+                } else throw new BizException("微信配置第" + (i + 1) + "项：是否金融机构只能为 true 或 false");
+            }
+            entry.put("wx_real_name_info", real);
+        }
+        result.put("wx_conf_list", entries.toJSONString());
+        return result;
+    }
     private static void normalizeFee(JSONObject entry, String field, boolean optional, String label) {
         Object value = entry.get(field);
         String text = value == null ? "" : value.toString().trim();

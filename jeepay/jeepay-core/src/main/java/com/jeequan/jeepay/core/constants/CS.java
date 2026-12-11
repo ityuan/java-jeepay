@@ -157,6 +157,7 @@ public class CS {
     public interface PAY_WAY_CODE{
 
         // 特殊支付方式
+        String HUIFU_CASHIER = "HUIFU_CASHIER"; // 汇付托管统一收银台
         String QR_CASHIER = "QR_CASHIER"; //  ( 通过二维码跳转到收银台完成支付， 已集成获取用户ID的实现。  )
         String AUTO_BAR = "AUTO_BAR"; // 条码聚合支付（自动分类条码类型）
 

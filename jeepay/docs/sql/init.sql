@@ -341,7 +341,7 @@ CREATE TABLE `t_refund_order` (
           `state` TINYINT(6) NOT NULL DEFAULT '0' COMMENT '退款状态:0-订单生成,1-退款中,2-退款成功,3-退款失败,4-退款任务关闭',
           `client_ip` VARCHAR(32) DEFAULT NULL COMMENT '客户端IP',
           `refund_reason` VARCHAR(256) NOT NULL COMMENT '退款原因',
-          `channel_order_no` VARCHAR(32) DEFAULT NULL COMMENT '渠道订单号',
+          `channel_order_no` VARCHAR(128) DEFAULT NULL COMMENT '渠道订单号',
           `err_code` VARCHAR(128) DEFAULT NULL COMMENT '渠道错误码',
           `err_msg` VARCHAR(2048) DEFAULT NULL COMMENT '渠道错误描述',
           `channel_extra` VARCHAR(512) DEFAULT NULL COMMENT '特定渠道发起时额外参数',
@@ -684,6 +684,7 @@ insert into t_sys_user_auth values (801, '801', '1', 'jeepay', '$2a$10$WKuPJKE1X
 INSERT INTO `t_sys_config` VALUES ('mgrSiteUrl', '运营平台网址(不包含结尾/)', '运营平台网址(不包含结尾/)', 'applicationConfig', '系统应用配置', 'http://127.0.0.1:9217', 'text', 0, '2021-5-18 14:46:10');
 INSERT INTO `t_sys_config` VALUES ('mchSiteUrl', '商户平台网址(不包含结尾/)', '商户平台网址(不包含结尾/)', 'applicationConfig', '系统应用配置', 'http://127.0.0.1:9218', 'text', 0, '2021-5-18 14:46:10');
 INSERT INTO `t_sys_config` VALUES ('paySiteUrl', '支付网关地址(不包含结尾/)', '支付网关地址(不包含结尾/)', 'applicationConfig', '系统应用配置', 'http://127.0.0.1:9216', 'text', 0, '2021-5-18 14:46:10');
+INSERT INTO `t_sys_config` VALUES ('cashierSiteUrl', '独立收银台地址', '例如 https://cashier.07903.cn；可含部署子目录，不含 index.html、查询参数或 # 路由；留空使用支付网关下 /cashier。', 'applicationConfig', '系统应用配置', '', 'text', 1, '2021-5-18 14:46:10');
 INSERT INTO `t_sys_config` VALUES ('ossPublicSiteUrl', '公共oss访问地址(不包含结尾/)', '公共oss访问地址(不包含结尾/)', 'applicationConfig', '系统应用配置', 'http://127.0.0.1:9217/api/anon/localOssFiles', 'text', 0, '2021-5-18 14:46:10');
 
 
@@ -699,6 +700,7 @@ INSERT INTO t_pay_way (way_code, way_name) VALUES ('ALI_OC', '支付宝订单码
 
 INSERT INTO t_pay_way (way_code, way_name) VALUES ('WX_BAR', '微信条码');
 INSERT INTO t_pay_way (way_code, way_name) VALUES ('WX_JSAPI', '微信公众号');
+INSERT INTO t_pay_way (way_code, way_name) VALUES ('HUIFU_CASHIER', '汇付统一收银台');
 INSERT INTO t_pay_way (way_code, way_name) VALUES ('WX_APP', '微信APP');
 INSERT INTO t_pay_way (way_code, way_name) VALUES ('WX_H5', '微信H5');
 INSERT INTO t_pay_way (way_code, way_name) VALUES ('WX_NATIVE', '微信扫码');
@@ -954,9 +956,9 @@ INSERT INTO t_pay_interface_define
 (if_code, if_name, is_mch_mode, is_isv_mode, config_page_type, isv_params,
  isvsub_mch_params, normal_mch_params, way_codes, icon, bg_color, state, remark, is_support_applyment, applyment_params, applyment_version, applyment_desc)
 VALUES ('huifupay', '汇付斗拱', 0, 1, 1,
-'[{"name":"sysId","desc":"汇付服务商系统号 sys_id","type":"text","verify":"required"},{"name":"productId","desc":"汇付分配的产品号 product_id","type":"text","verify":"required"},{"name":"privateKey","desc":"服务商 RSA 私钥（PKCS#8）","type":"textarea","verify":"required","star":"1"},{"name":"huifuPublicKey","desc":"汇付平台 RSA 公钥（X.509）","type":"textarea","verify":"required"},{"name":"gatewayUrl","desc":"网关地址（留空使用 https://api.huifu.com）","type":"text"}]',
-'[{"name":"huifuId","desc":"直属特约商户汇付 ID","type":"text","verify":"required"},{"name":"wxAppId","desc":"微信公众号 AppID（WX_JSAPI 必填）","type":"text"},{"name":"wxLiteAppId","desc":"微信小程序 AppID（WX_LITE 必填）","type":"text"},{"name":"terminalDeviceData","desc":"已备案终端信息 terminal_device_data（JSON 对象）","type":"textarea"}]',
-NULL, '[{"wayCode":"WX_JSAPI"},{"wayCode":"WX_LITE"},{"wayCode":"WX_BAR"},{"wayCode":"ALI_JSAPI"},{"wayCode":"ALI_QR"},{"wayCode":"ALI_BAR"}]', 'https://jeequan.oss-cn-beijing.aliyuncs.com/jeepay/img/dgpay.svg', '#1677FF', 1, '汇付斗拱直属特约商户聚合支付',
+'[{"name":"sysId","desc":"汇付服务商系统号 sys_id","type":"text","verify":"required"},{"name":"productId","desc":"汇付分配的产品号 product_id","type":"text","verify":"required"},{"name":"privateKey","desc":"服务商 RSA 私钥（PKCS#8）","type":"textarea","verify":"required","star":"1"},{"name":"huifuPublicKey","desc":"汇付平台 RSA 公钥（X.509）","type":"textarea","verify":"required"},{"name":"gatewayUrl","desc":"网关地址（留空使用 https://api.huifu.com）","type":"text"},{ "name":"hostingProjectId","desc":"统一收银台托管项目号（HUIFU_CASHIER 必填）","type":"text"},{"name":"hostingProjectTitle","desc":"统一收银台项目标题（留空使用汇付统一收银台）","type":"text"},{"name":"applymentUnionDebitFeeRate","desc":"银联二维码借记卡进件默认费率（%）","type":"text"},{"name":"applymentUnionCreditFeeRateUp","desc":"银联二维码贷记卡1000元以上进件默认费率（%）","type":"text"},{"name":"applymentUnionCreditFeeRateDown","desc":"银联二维码贷记卡1000元及以下进件默认费率（%）","type":"text"}]',
+'[{"name":"huifuId","desc":"直属特约商户汇付 ID","type":"text","verify":"required"},{"name":"wxAppId","desc":"微信公众号 AppID（WX_JSAPI 必填）","type":"text"},{"name":"wxAppSecret","desc":"公众号 AppSecret（自有收银台获取 OpenID 必填，须与 wxAppId 配套）","type":"text","star":"1"},{"name":"wxLiteAppId","desc":"微信小程序 AppID（WX_LITE 必填）","type":"text"},{"name":"terminalDeviceData","desc":"已备案终端信息 terminal_device_data（JSON 对象）","type":"textarea"}]',
+NULL, '[{"wayCode":"WX_JSAPI"},{"wayCode":"WX_LITE"},{"wayCode":"WX_BAR"},{"wayCode":"ALI_JSAPI"},{"wayCode":"ALI_QR"},{"wayCode":"ALI_BAR"},{"wayCode":"HUIFU_CASHIER"}]', 'https://jeequan.oss-cn-beijing.aliyuncs.com/jeepay/img/dgpay.svg', '#1677FF', 1, '汇付斗拱直属特约商户聚合支付',
 1,
 _utf8mb4'{
   "ENT": [

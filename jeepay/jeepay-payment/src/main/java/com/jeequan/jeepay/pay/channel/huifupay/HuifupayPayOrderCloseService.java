@@ -21,13 +21,14 @@ public class HuifupayPayOrderCloseService implements IPayOrderCloseService {
         data.put("req_seq_id", "C" + UUID.randomUUID().toString().replace("-", ""));
         data.put("req_date", HuifupayKit.date(new Date()));
         try {
-            JSONObject result = client.post(config.isv(), HuifupayClient.CLOSE, data);
+            JSONObject result = client.post(config.isv(), HuifupayHosting.isHosting(order.getWayCode()) ? HuifupayClient.HOSTING_CLOSE : HuifupayClient.CLOSE, data);
             if (!config.mch().getHuifuId().equals(result.getString("huifu_id"))
                     || !order.getPayOrderId().equals(result.getString("org_req_seq_id"))
                     || !data.getString("req_seq_id").equals(result.getString("req_seq_id"))
                     || !data.getString("req_date").equals(result.getString("req_date"))) {
                 return ChannelRetMsg.unknown("斗拱关单响应不匹配");
             }
+            if (HuifupayHosting.isHosting(order.getWayCode())) return HuifupayHosting.closed(result, data);
             return HuifupayKit.result(result); // S 仅表示关单操作成功，不表示原支付成功。
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
