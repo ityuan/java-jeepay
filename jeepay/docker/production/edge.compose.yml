@@ -2,6 +2,8 @@
 services:
   edge:
     image: ${NGINX_IMAGE:?填写已测试并锁定版本的官方 Nginx 镜像}
+    mem_limit: ${NGINX_MEM_LIMIT:-96m}
+    cpus: ${NGINX_CPUS:-0.25}
     restart: unless-stopped
     network_mode: host
     volumes:

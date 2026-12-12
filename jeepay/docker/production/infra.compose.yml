@@ -9,8 +9,14 @@ x-common: &common
 services:
   mysql:
     <<: *common
+    mem_limit: ${MYSQL_MEM_LIMIT:-512m}
+    cpus: ${MYSQL_CPUS:-0.75}
     profiles: [mysql]
     image: ${MYSQL_IMAGE:?填写固定 MySQL 8.0 镜像标签或摘要}
+    command:
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-128M}
+      - --max-connections=${MYSQL_MAX_CONNECTIONS:-60}
+      - --performance-schema=OFF
     environment:
       TZ: Asia/Shanghai
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
@@ -29,29 +35,35 @@ services:
       start_period: 60s
   redis:
     <<: *common
+    mem_limit: ${REDIS_MEM_LIMIT:-128m}
+    cpus: ${REDIS_CPUS:-0.25}
     profiles: [redis]
     image: ${REDIS_IMAGE:?填写固定 Redis 镜像标签或摘要}
-    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--maxmemory", "${REDIS_MAXMEMORY:-64mb}"]
     ports: ["${REDIS_BIND_IP:?填写 Redis 服务器内网 IP}:6379:6379"]
     volumes:
       - ${DATA_ROOT:-/srv/jeepay-data}/redis:/data
       - ${CONFIG_ROOT:-/srv/jeepay}/conf/redis.conf:/usr/local/etc/redis/redis.conf:ro
   rocketmq-namesrv:
     <<: *common
+    mem_limit: ${MQ_NAMESRV_MEM_LIMIT:-224m}
+    cpus: ${MQ_NAMESRV_CPUS:-0.25}
     profiles: [mq]
     image: ${ROCKETMQ_IMAGE:?填写固定 RocketMQ 5.3.1 镜像标签或摘要}
     environment:
-      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+      JAVA_OPT_EXT: ${MQ_NAMESRV_JAVA_OPTIONS:--Xms32m -Xmx64m -Xmn16m -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=64m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=16m}
     command: ["sh", "mqnamesrv"]
     ports: ["${MQ_BIND_IP:?填写 MQ 服务器内网 IP}:9876:9876"]
     volumes:
       - ${DATA_ROOT:-/srv/jeepay-data}/mq-namesrv-logs:/home/rocketmq/logs
   rocketmq-broker:
     <<: *common
+    mem_limit: ${MQ_BROKER_MEM_LIMIT:-448m}
+    cpus: ${MQ_BROKER_CPUS:-0.75}
     profiles: [mq]
     image: ${ROCKETMQ_IMAGE:?填写固定 RocketMQ 5.3.1 镜像标签或摘要}
     environment:
-      JAVA_OPT_EXT: "-Xms1g -Xmx1g"
+      JAVA_OPT_EXT: ${MQ_BROKER_JAVA_OPTIONS:--Xms64m -Xmx128m -Xmn32m -XX:ActiveProcessorCount=2 -XX:G1HeapRegionSize=1m -XX:-AlwaysPreTouch -XX:MaxDirectMemorySize=64m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m}
     command: ["sh", "mqbroker", "-n", "rocketmq-namesrv:9876", "-c", "/home/rocketmq/rocketmq-5.3.1/conf/broker.conf"]
     depends_on: [rocketmq-namesrv]
     ports:

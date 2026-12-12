@@ -22,6 +22,11 @@ class HuifupayProtocolTest {
         appender.start(); logger.addAppender(appender);
         logger.setLevel(ch.qos.logback.classic.Level.INFO); logger.setAdditive(false);
         try {
+            var isv = config(keys).isv();
+            // Business endpoints validate provider-controlled UnionPay rates before transport.
+            isv.setApplymentUnionDebitFeeRate("0.38");
+            isv.setApplymentUnionCreditFeeRateUp("0.60");
+            isv.setApplymentUnionCreditFeeRateDown("0.60");
             String[] sent = new String[1];
             var client = new HuifupayClient() {
                 @Override protected String send(URI uri, String json) throws Exception {
@@ -36,7 +41,7 @@ class HuifupayProtocolTest {
             for (String path : java.util.List.of("/v2/merchant/basicdata/ent", "/v2/merchant/basicdata/indv",
                     "/v2/merchant/basicdata/modify", "/v2/merchant/busi/open", "/v2/merchant/busi/modify")) {
                 appender.list.clear();
-                assertThrows(java.io.IOException.class, () -> client.post(config(keys).isv(), path, data));
+                assertThrows(java.io.IOException.class, () -> client.post(isv, path, data));
                 assertEquals(1, appender.list.size());
                 String message = appender.list.get(0).getFormattedMessage();
                 assertEquals("Huifu applyment request path=" + path + " parameters=" + sent[0], message);

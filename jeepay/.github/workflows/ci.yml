@@ -19,11 +19,12 @@ jobs:
         run: python3 docker/production/validate.py
       - name: Validate local development launcher
         run: |
+          bash -n docker/production/build-release.sh
           bash -n dev.sh
           bash docs/script/test-dev.sh
 
   maven-compile:
-    name: Maven 编译
+    name: 生产构建与制品隔离检查
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +34,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Compile（skip tests）
-        run: mvn -B -DskipTests -T 1C clean compile
-      - name: Compile tests
-        run: mvn -B -DskipTests -T 1C test-compile
-      - name: Run available unit regression tests
-        run: mvn -B test
+      - name: Production package with regression tests
+        run: mvn -B -Pproduction clean verify
+      - name: Verify runtime artifacts exclude development configuration and test dependencies
+        run: python3 docker/production/check-artifacts.py

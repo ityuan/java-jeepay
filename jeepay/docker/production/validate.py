@@ -2,6 +2,7 @@
 """离线解析部署模板，不拉取镜像、不启动容器、不读取生产环境文件。"""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -62,6 +63,29 @@ def main():
         edge = check("edge.compose.yml", values)
         assert set(edge["services"]) == {"edge"}
         print("A入口Compose配置：通过")
+
+        all_services = {**app["services"], **local["services"], **edge["services"]}
+        for name, service in all_services.items():
+            assert int(service["mem_limit"]) > 0, f"{name}: 缺少内存上限"
+            assert float(service["cpus"]) > 0, f"{name}: 缺少CPU上限"
+        total = sum(int(service["mem_limit"]) for service in all_services.values())
+        assert total <= 3200 * 1024**2, "默认小流量预算超过3200MiB，需同步说明宿主机余量"
+        for name in ("manager", "merchant", "payment"):
+            service = app["services"][name]
+            options = service["environment"]["JAVA_TOOL_OPTIONS"]
+            heap = int(re.search(r"-Xmx(\d+)m", options).group(1)) * 1024**2
+            assert heap + 256 * 1024**2 <= int(service["mem_limit"]), f"{name}: 未预留堆外内存"
+            assert service["environment"]["SPRING_DATASOURCE_DRUID_MAX_ACTIVE"] == "10"
+        assert "-XX:MaxDirectMemorySize=64m" in local["services"]["rocketmq-broker"]["environment"]["JAVA_OPT_EXT"]
+        assert "--maxmemory" in local["services"]["redis"]["command"]
+        assert any("max-connections=60" in v for v in local["services"]["mysql"]["command"])
+        override = {**values, "PAYMENT_MEM_LIMIT": "1024m", "PAYMENT_JAVA_TOOL_OPTIONS": "-Xms128m -Xmx512m", "PAYMENT_CPUS": "1.5"}
+        for filename in ("apps.compose.yml", "payment.compose.yml"):
+            service = check(filename, override)["services"]["payment"]
+            assert int(service["mem_limit"]) == 1024 * 1024**2
+            assert service["environment"]["JAVA_TOOL_OPTIONS"] == override["PAYMENT_JAVA_TOOL_OPTIONS"]
+            assert float(service["cpus"]) == 1.5
+        print(f"8个容器资源限制、堆外余量与独立覆盖：通过（默认上限合计 {total // 1024**2} MiB）")
     print("仅配置解析；真实证书、Nginx语法和跨主机联调仍需在部署环境验收。")
 
 

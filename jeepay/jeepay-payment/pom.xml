@@ -154,6 +154,7 @@
             <!-- 放置通用配置yml文件， 开发时仅配置一套参数即可。   实际生产环境下应在每个项目下 与jar同级目录下新建application.yml覆写对应参数。  -->
             <resource>
                 <directory>../conf/devCommons</directory>
+                <excludes><exclude>${jeepay.dev.config.exclude}</exclude></excludes>
                 <includes><include>**/*.yml</include></includes>
             </resource>
         </resources>

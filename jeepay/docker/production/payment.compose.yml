@@ -13,13 +13,17 @@ x-app: &app
 
 x-common-env: &common-env
   TZ: Asia/Shanghai
-  JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms512m -Xmx1024m}
   SPRING_DATASOURCE_URL: ${DB_URL:?填写内网 JDBC URL}
   SPRING_DATASOURCE_USERNAME: ${DB_USER:?填写应用数据库账号}
   SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?填写应用数据库密码}
   SPRING_DATA_REDIS_HOST: ${REDIS_HOST:?填写 Redis 内网地址}
   SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
   SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?填写 Redis 密码}
+  SPRING_DATASOURCE_DRUID_INITIAL_SIZE: ${DB_POOL_INITIAL_SIZE:-1}
+  SPRING_DATASOURCE_DRUID_MIN_IDLE: ${DB_POOL_MIN_IDLE:-1}
+  SPRING_DATASOURCE_DRUID_MAX_ACTIVE: ${DB_POOL_MAX_ACTIVE:-10}
+  SERVER_TOMCAT_THREADS_MAX: ${TOMCAT_THREADS_MAX:-40}
+  SERVER_TOMCAT_THREADS_MIN_SPARE: ${TOMCAT_THREADS_MIN_SPARE:-4}
   ISYS_ALLOW_CORS: "false"
   ISYS_MQ_VENDER: rocketMQ
   ROCKETMQ_NAME_SERVER: ${MQ_NAMESERVER:?填写内网 NameServer 地址}
@@ -31,9 +35,12 @@ x-common-env: &common-env
 services:
   payment:
     <<: *app
+    mem_limit: ${PAYMENT_MEM_LIMIT:-768m}
+    cpus: ${PAYMENT_CPUS:-1.25}
     image: ${PAYMENT_IMAGE:?填写本次发布的 payment 镜像标签或摘要}
     environment:
       <<: *common-env
+      JAVA_TOOL_OPTIONS: ${PAYMENT_JAVA_TOOL_OPTIONS:--Xms64m -Xmx320m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError}
       SPRING_APPLICATION_NAME: jeepay-payment
       SERVER_PORT: "9216"
       SPRING_DATA_REDIS_DATABASE: "3"
@@ -47,4 +54,4 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 90s
+      start_period: 180s

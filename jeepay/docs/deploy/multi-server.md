@@ -1,5 +1,7 @@
 # Jeepay Docker 生产部署完整教程（新手版）
 
+本次实际部署的逐步操作汇总见 [从 0 到 1 部署实操](docker-from-zero.md)，包含 Mac 打包、阿里云 ACR、文件上传、服务器启动及本次遇到的问题。本文保留通用架构、云服务分支与扩容说明。
+
 更新日期：2026-12-11。适用当前仓库代码，部署文件统一使用 [`docker/production`](../../docker/production/)。
 
 本文按你确认的方式部署：**A 服务器运行运营端、商户端、支付网关和两个管理前端；B 以及以后增加的服务器只运行支付网关；收银台前端发布到阿里云 OSS；MySQL、Redis 分别选择装在 A 或使用阿里云服务。** 服务器之间通过同地区内网通信。
@@ -24,37 +26,37 @@
 
 将下表复制保存，先填好真实值，再执行后面的命令。文中的 `example.com`、`10.20.0.11`、`registry.example.com` 都是占位值。
 
-| 项目 | 本文示例 | 你需要准备的内容 |
-| --- | --- | --- |
-| A 公网 IP | `A_PUBLIC_IP` | SSH、DNS 指向的公网 IP |
-| A 内网 IP | `10.20.0.11` | ECS 控制台中的私网地址 |
-| B 内网 IP | `10.20.0.12` | 扩容时使用，首次部署可以先不购买 |
-| 运营端域名 | `console.example.com` | 指向 A 公网 IP |
-| 商户端域名 | `merchant.example.com` | 指向 A 公网 IP |
-| 支付网关域名 | `pay.example.com` | 指向 A 公网 IP，供 API 和渠道回调使用 |
-| 收银台域名 | `cashier.example.com` | CNAME 到 OSS／CDN，不指向 A |
-| MySQL 位置 | A 或阿里云 MySQL | 选择一种，记录内网端点、端口、应用账号 |
-| Redis 位置 | A 或阿里云 Redis | 独立选择，记录内网端点、端口、认证方式 |
-| RocketMQ 位置 | A | 本文使用 A 自建 RocketMQ |
-| 镜像仓库 | `registry.example.com/jeepay` | 实际仓库地址、命名空间和三个镜像仓库 |
-| 发布版本 | `release-20261211-01` | 一次发布一个独立版本号，不覆盖旧标签 |
-| HTTPS 证书 | 三个站点各一套 | 完整证书链 `fullchain.pem` 和私钥 `privkey.pem` |
+| 项目          | 本文示例                      | 你需要准备的内容                                |
+| ------------- | ----------------------------- | ----------------------------------------------- |
+| A 公网 IP     | `A_PUBLIC_IP`                 | SSH、DNS 指向的公网 IP                          |
+| A 内网 IP     | `10.20.0.11`                  | ECS 控制台中的私网地址                          |
+| B 内网 IP     | `10.20.0.12`                  | 扩容时使用，首次部署可以先不购买                |
+| 运营端域名    | `console.example.com`         | 指向 A 公网 IP                                  |
+| 商户端域名    | `merchant.example.com`        | 指向 A 公网 IP                                  |
+| 支付网关域名  | `pay.example.com`             | 指向 A 公网 IP，供 API 和渠道回调使用           |
+| 收银台域名    | `cashier.example.com`         | CNAME 到 OSS／CDN，不指向 A                     |
+| MySQL 位置    | A 或阿里云 MySQL              | 选择一种，记录内网端点、端口、应用账号          |
+| Redis 位置    | A 或阿里云 Redis              | 独立选择，记录内网端点、端口、认证方式          |
+| RocketMQ 位置 | A                             | 本文使用 A 自建 RocketMQ                        |
+| 镜像仓库      | `registry.example.com/jeepay` | 实际仓库地址、命名空间和三个镜像仓库            |
+| 发布版本      | `release-20261211-01`         | 一次发布一个独立版本号，不覆盖旧标签            |
+| HTTPS 证书    | 三个站点各一套                | 完整证书链 `fullchain.pem` 和私钥 `privkey.pem` |
 
 账号密码、证书私钥、渠道密钥使用密码管理工具保存，不放入此表的公开版本或 Git。
 
 ### 1.1 最后会部署成什么样
 
-| 组件 | A 服务器 | B／C／D 服务器 | 阿里云服务 |
-| --- | --- | --- | --- |
-| 运营、商户两个前端 | Nginx 托管 | 不部署 | — |
-| manager 后端 | 9217 | 不部署 | — |
-| merchant 后端 | 9218 | 不部署 | — |
-| payment 后端 | 9216 | 每台一个 9216，完成扩容条件后启用 | — |
-| cashier 前端 | 不部署 | 不部署 | OSS，自定义 HTTPS 域名 |
-| MySQL | 选择自建时部署 | 不部署 | 或使用云 MySQL |
-| Redis | 选择自建时部署 | 不部署 | 或使用云 Redis |
-| RocketMQ | NameServer＋Broker | 不重复部署 | 本文未采用云 MQ |
-| 公网入口 | Nginx 80／443 | 支付端口仅供内网访问 | 也可后续使用云负载均衡 |
+| 组件               | A 服务器           | B／C／D 服务器                    | 阿里云服务             |
+| ------------------ | ------------------ | --------------------------------- | ---------------------- |
+| 运营、商户两个前端 | Nginx 托管         | 不部署                            | —                      |
+| manager 后端       | 9217               | 不部署                            | —                      |
+| merchant 后端      | 9218               | 不部署                            | —                      |
+| payment 后端       | 9216               | 每台一个 9216，完成扩容条件后启用 | —                      |
+| cashier 前端       | 不部署             | 不部署                            | OSS，自定义 HTTPS 域名 |
+| MySQL              | 选择自建时部署     | 不部署                            | 或使用云 MySQL         |
+| Redis              | 选择自建时部署     | 不部署                            | 或使用云 Redis         |
+| RocketMQ           | NameServer＋Broker | 不重复部署                        | 本文未采用云 MQ        |
+| 公网入口           | Nginx 80／443      | 支付端口仅供内网访问              | 也可后续使用云负载均衡 |
 
 ```mermaid
 flowchart LR
@@ -76,7 +78,7 @@ flowchart LR
     PB --> MQ
 ```
 
-A 仍是入口和管理服务的单点；自建单 MySQL、Redis、Broker 也有单点。这套部署不等于整个平台高可用。服务器规格应通过压测确定，不能根据“每月百万订单”直接推算 CPU 和内存；三个 Java 服务的示例堆上限共 3GB，另有堆外内存、MQ、系统和可选数据库的开销，需要预留余量。
+A 仍是入口和管理服务的单点；自建单 MySQL、Redis、Broker 也有单点。这套部署不等于整个平台高可用。服务器规格应通过压测确定，不能根据“每月百万订单”直接推算 CPU 和内存；现已提供小流量资源预算，8容器上限合计3200MiB，2核4GB能否稳定运行仍需按实操文档压测，不能以配置总量证明稳定。
 
 ## 2. 准备服务器、域名和网络
 
@@ -130,16 +132,16 @@ docker run --rm hello-world
 
 **操作位置：云控制台。** 同地区不自动代表内网已打通；应确认同 VPC 或已有路由互通。
 
-| 目标 | 端口 | 允许来源 |
-| --- | --- | --- |
-| A SSH | 22 | 自己或运维固定公网 IP |
-| A 网站 | 80、443 | 需要访问的公网来源；支付回调必须可达 |
-| A manager／merchant | 9217、9218 | 不对公网开放，由 A 的 Nginx 转发 |
-| A／B payment | 9216 | 所需内网来源，B 只允许 A／实际负载均衡等必要来源 |
-| 自建／云 MySQL | 3306 或实际端口 | A、后续 B／C 和必要运维来源 |
-| 自建／云 Redis | 6379 或实际端口 | A、后续 B／C 和必要运维来源 |
-| A RocketMQ | 9876、10909、10911 | 应用服务器内网 IP |
-| A RocketMQ | 10912 | 仅实际复制／管理所需来源，勿对公网开放 |
+| 目标                | 端口               | 允许来源                                         |
+| ------------------- | ------------------ | ------------------------------------------------ |
+| A SSH               | 22                 | 自己或运维固定公网 IP                            |
+| A 网站              | 80、443            | 需要访问的公网来源；支付回调必须可达             |
+| A manager／merchant | 9217、9218         | 不对公网开放，由 A 的 Nginx 转发                 |
+| A／B payment        | 9216               | 所需内网来源，B 只允许 A／实际负载均衡等必要来源 |
+| 自建／云 MySQL      | 3306 或实际端口    | A、后续 B／C 和必要运维来源                      |
+| 自建／云 Redis      | 6379 或实际端口    | A、后续 B／C 和必要运维来源                      |
+| A RocketMQ          | 9876、10909、10911 | 应用服务器内网 IP                                |
+| A RocketMQ          | 10912              | 仅实际复制／管理所需来源，勿对公网开放           |
 
 Docker 发布端口会影响主机防火墙规则，不能仅凭 UFW 显示关闭就认定公网不可达，需同时核对云安全组。host 网络下 Java 监听宿主机端口，不应让已有程序占用 9216～9218、80、443。
 
@@ -181,26 +183,27 @@ JDK 必须是 17，构建过程中发现依赖或安装脚本失败先解决，�
 export JEEPAY_REGISTRY='registry.example.com/jeepay'
 export JEEPAY_RELEASE='release-20261211-01'
 cd jeepay
-mvn -B -pl jeepay-payment,jeepay-manager,jeepay-merchant -am clean verify
+mvn -B -Pproduction -pl jeepay-payment,jeepay-manager,jeepay-merchant -am clean verify
+python3 docker/production/check-artifacts.py
 python3 docker/production/validate.py
 ```
 
 **成功标志：** Maven `BUILD SUCCESS`，部署模板校验通过。相关回归测试失败时不要跳过后继续上线。
 
-当前 Dockerfile 默认使用项目镜像源的 Temurin 17 JRE，也支持 `BASE_IMAGE` 参数。下面明确使用 Temurin 17；首次验证后将基础镜像锁定到经过验证的具体版本或摘要，保留构建记录：
+当前 Dockerfile 默认使用官方 Temurin 17 Alpine JRE，补齐字体和bash，也支持 `BASE_IMAGE` 覆盖为Ubuntu JRE。下面使用与发布脚本一致的Java17镜像；首次验证后将基础镜像锁定到经过验证的具体版本或摘要，保留构建记录：
 
 ```bash
-docker build --build-arg BASE_IMAGE=eclipse-temurin:17-jre -t "$JEEPAY_REGISTRY/payment:$JEEPAY_RELEASE" jeepay-payment
-docker build --build-arg BASE_IMAGE=eclipse-temurin:17-jre -t "$JEEPAY_REGISTRY/manager:$JEEPAY_RELEASE" jeepay-manager
-docker build --build-arg BASE_IMAGE=eclipse-temurin:17-jre -t "$JEEPAY_REGISTRY/merchant:$JEEPAY_RELEASE" jeepay-merchant
+docker build --provenance=false --sbom=false --platform linux/amd64 --build-arg BASE_IMAGE=eclipse-temurin:17-jre-alpine -t "$JEEPAY_REGISTRY/payment:$JEEPAY_RELEASE" jeepay-payment
+docker build --provenance=false --sbom=false --platform linux/amd64 --build-arg BASE_IMAGE=eclipse-temurin:17-jre-alpine -t "$JEEPAY_REGISTRY/manager:$JEEPAY_RELEASE" jeepay-manager
+docker build --provenance=false --sbom=false --platform linux/amd64 --build-arg BASE_IMAGE=eclipse-temurin:17-jre-alpine -t "$JEEPAY_REGISTRY/merchant:$JEEPAY_RELEASE" jeepay-merchant
 ```
 
 登录实际镜像仓库主机，例如 `docker login registry.example.com`，使用其推送账号交互登录；然后：
 
 ```bash
-docker push "$JEEPAY_REGISTRY/payment:$JEEPAY_RELEASE"
-docker push "$JEEPAY_REGISTRY/manager:$JEEPAY_RELEASE"
-docker push "$JEEPAY_REGISTRY/merchant:$JEEPAY_RELEASE"
+docker push --platform linux/amd64 "$JEEPAY_REGISTRY/payment:$JEEPAY_RELEASE"
+docker push --platform linux/amd64 "$JEEPAY_REGISTRY/manager:$JEEPAY_RELEASE"
+docker push --platform linux/amd64 "$JEEPAY_REGISTRY/merchant:$JEEPAY_RELEASE"
 ```
 
 三次推送都成功后再继续。不要直接使用公开旧 Jeepay 镜像，它们不包含本仓库的进件、客诉、汇付等改动。A 只拉取构建好的镜像，不需要安装 Java 或 Maven。
@@ -287,6 +290,8 @@ chmod 600 /srv/jeepay/conf/{payment,manager,merchant}/application.yml
 chmod 600 /srv/jeepay/conf/redis.conf
 ```
 
+Redis 配置此时暂时只允许 root 读取；启动 Redis 前必须按第 6.2 节设置容器 Redis 用户的组读权限，否则容器会报配置文件 `Permission denied`。
+
 ## 5. 填写 A 的配置
 
 ### 5.1 编辑 production.env
@@ -300,24 +305,24 @@ nano production.env
 
 nano 编辑完成按 `Ctrl+O`、回车保存，`Ctrl+X` 退出。该文件是 Compose 配置，**不要执行 `source production.env`**。
 
-| 配置 | 怎么填 |
-| --- | --- |
-| `PAYMENT_IMAGE`、`MANAGER_IMAGE`、`MERCHANT_IMAGE` | 第 3 节实际推送的完整镜像地址＋版本号 |
-| `MYSQL_IMAGE` | 自建时选经过验证的 MySQL 8.0 具体版本／摘要 |
-| `REDIS_IMAGE`、`NGINX_IMAGE` | 填经过验证的具体标签／摘要，不能保留 `REPLACE` |
-| `ROCKETMQ_IMAGE` | 模板使用 `apache/rocketmq:5.3.1`；变更版本要同步验证配置挂载路径 |
-| `DEPLOY_ROOT`、`CONFIG_ROOT` | 本教程均为 `/srv/jeepay` |
-| `DATA_ROOT` | `/srv/jeepay-data` |
-| `UPLOAD_ROOT` | A 单节点先用 `/srv/jeepay/uploads` |
-| `INIT_SQL_PATH` | `/srv/jeepay/init.sql` |
-| `MYSQL_BIND_IP`、`REDIS_BIND_IP`、`MQ_BIND_IP` | A 的真实内网 IP；只影响自建容器绑定 |
-| `DB_URL` | 真实 MySQL 内网端点、端口、库名 `jeepaydb` 和连接参数 |
-| `DB_USER`、`DB_PASSWORD` | 应用账号及密码，不使用 root |
-| `MYSQL_ROOT_PASSWORD` | 仅 A 自建 MySQL 时必填；云 MySQL 可留空 |
-| `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` | 自建填 A 内网地址；云服务填其内网端点 |
-| `MQ_NAMESERVER` | A 真实内网 IP 加 `:9876` |
-| `MANAGER_JWT_SECRET`、`MERCHANT_JWT_SECRET` | 两个分别生成且长期保存的随机值 |
-| `JAVA_TOOL_OPTIONS` | 默认每个 Java 服务 `-Xms512m -Xmx1024m`，按压测调整 |
+| 配置                                               | 怎么填                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `PAYMENT_IMAGE`、`MANAGER_IMAGE`、`MERCHANT_IMAGE` | 第 3 节实际推送的完整镜像地址＋版本号                            |
+| `MYSQL_IMAGE`                                      | 自建时选经过验证的 MySQL 8.0 具体版本／摘要                      |
+| `REDIS_IMAGE`、`NGINX_IMAGE`                       | 填经过验证的具体标签／摘要，不能保留 `REPLACE`                   |
+| `ROCKETMQ_IMAGE`                                   | 模板使用 `apache/rocketmq:5.3.1`；变更版本要同步验证配置挂载路径 |
+| `DEPLOY_ROOT`、`CONFIG_ROOT`                       | 本教程均为 `/srv/jeepay`                                         |
+| `DATA_ROOT`                                        | `/srv/jeepay-data`                                               |
+| `UPLOAD_ROOT`                                      | A 单节点先用 `/srv/jeepay/uploads`                               |
+| `INIT_SQL_PATH`                                    | `/srv/jeepay/init.sql`                                           |
+| `MYSQL_BIND_IP`、`REDIS_BIND_IP`、`MQ_BIND_IP`     | A 的真实内网 IP；只影响自建容器绑定                              |
+| `DB_URL`                                           | 真实 MySQL 内网端点、端口、库名 `jeepaydb` 和连接参数            |
+| `DB_USER`、`DB_PASSWORD`                           | 应用账号及密码，不使用 root                                      |
+| `MYSQL_ROOT_PASSWORD`                              | 仅 A 自建 MySQL 时必填；云 MySQL 可留空                          |
+| `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`       | 自建填 A 内网地址；云服务填其内网端点                            |
+| `MQ_NAMESERVER`                                    | A 真实内网 IP 加 `:9876`                                         |
+| `MANAGER_JWT_SECRET`、`MERCHANT_JWT_SECRET`        | 两个分别生成且长期保存的随机值                                   |
+| `MANAGER_JAVA_TOOL_OPTIONS`／`MERCHANT_JAVA_TOOL_OPTIONS`／`PAYMENT_JAVA_TOOL_OPTIONS`                                | 按角色独立配置，小流量预算见实操文档第0.2节              |
 
 即使使用云数据库，完整 env 示例中的镜像／绑定字段也建议填合法值，避免 Compose 解析其他服务时遇到空变量。**填写字段不代表要启动该组件**，是否启动由第 6 节的指定服务命令决定。
 
@@ -326,10 +331,10 @@ nano 编辑完成按 `Ctrl+O`、回车保存，`Ctrl+X` 退出。该文件是 Co
 DB_URL 示例：
 
 ```text
-DB_URL=jdbc:mysql://10.20.0.11:3306/jeepaydb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+DB_URL=jdbc:mysql://10.20.0.11:3306/jeepaydb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&sslMode=REQUIRED
 ```
 
-云 MySQL 使用其要求的 TLS／证书设置，不能直接沿用示例的 `useSSL=false`。MySQL 8 认证若报 `Public Key Retrieval is not allowed`，优先配置 TLS 或服务器 RSA 公钥，不通过换成 root／弱密码解决。
+自建 MySQL 镜像默认生成 TLS 证书，示例使用 `sslMode=REQUIRED` 强制加密连接，避免关闭 TLS 后触发 MySQL 8 的 `Public Key Retrieval is not allowed`。该模式不校验服务器证书身份；正式生产应配置可信 CA 和匹配的数据库域名，使用 `sslMode=VERIFY_IDENTITY`。云 MySQL 按其要求配置 TLS 与证书。修改 DB_URL 后使用 `up -d --force-recreate manager merchant payment` 重建应用容器以应用环境变量，不必重建镜像或初始化数据库。驱动参数见 [MySQL Connector/J 官方说明](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-security.html)。
 
 ### 5.2 外部 application.yml
 
@@ -411,7 +416,23 @@ mysql -h YOUR_MYSQL_INTERNAL_ENDPOINT -P 3306 -u YOUR_INIT_USER -p jeepaydb < /s
 
 **分支 A：在 A 自建。执行位置：A，`/srv/jeepay`。** 确保密码在两处一致：
 
+先查询所选镜像中 Redis 用户的 GID，并授予该组读取配置文件的权限。下面的临时容器只查询用户信息，不启动 Redis 服务；查询失败时停止，不继续执行权限命令。
+
 ```bash
+cd /srv/jeepay
+JEEPAY_REDIS_GID=$(docker compose --env-file production.env -f infra.compose.yml --profile redis run -T --rm --no-deps --entrypoint sh redis -c 'id -g redis')
+if [[ "$JEEPAY_REDIS_GID" =~ ^[0-9]+$ ]]; then
+    chown root:"$JEEPAY_REDIS_GID" /srv/jeepay/conf/redis.conf
+    chmod 640 /srv/jeepay/conf/redis.conf
+else
+    echo '未取得 Redis GID，请先检查镜像和 Compose 配置，勿继续启动。'
+fi
+```
+
+保留配置的只读挂载，不将含密码的配置改成所有用户可读。权限设置成功后启动；如果容器已因权限问题反复重启，先执行下方 `stop redis` 再启动也可恢复，不删除数据目录：
+
+```bash
+docker compose --env-file production.env -f infra.compose.yml --profile redis stop redis
 docker compose --env-file production.env -f infra.compose.yml --profile redis up -d redis
 docker compose --env-file production.env -f infra.compose.yml --profile redis logs --tail=50 redis
 docker compose --env-file production.env -f infra.compose.yml --profile redis exec redis redis-cli
@@ -475,11 +496,11 @@ chmod 644 /srv/jeepay/tls/{console,merchant,pay}/fullchain.pem
 
 **执行位置：A。** 编辑 `/srv/jeepay/conf/nginx.conf`，逐项替换：
 
-| 查找的值 | 替换成 |
-| --- | --- |
-| `console.example.com` | 真实运营端域名，所有出现位置都替换 |
-| `merchant.example.com` | 真实商户端域名 |
-| `pay.example.com` | 真实支付网关域名 |
+| 查找的值                      | 替换成                                           |
+| ----------------------------- | ------------------------------------------------ |
+| `console.example.com`         | 真实运营端域名，所有出现位置都替换               |
+| `merchant.example.com`        | 真实商户端域名                                   |
+| `pay.example.com`             | 真实支付网关域名                                 |
 | `https://cashier.example.com` | 真实收银台 Origin，保留 `https://`，不带结尾 `/` |
 
 第一次上线 `payment_api` 上游只保留 `127.0.0.1:9216`，不要取消 B／C 地址的注释。
@@ -541,12 +562,12 @@ OSS 默认域名访问 HTML 可能触发下载，按官方要求使用自定义�
 
 **操作位置：运营端 → 系统配置中对应站点地址。** 当前 `init.sql` 注明的初始超管账号为 `jeepay`，初始密码为 `jeepay123`。仅首次登录使用，立即修改默认密码、核对权限；不要把初始账号长期保留为可公开访问的默认凭据。填写真实值：
 
-| 配置键 | 值示例 | 用途 |
-| --- | --- | --- |
-| `mgrSiteUrl` | `https://console.example.com` | 运营端站点 |
-| `mchSiteUrl` | `https://merchant.example.com` | 商户端站点 |
-| `paySiteUrl` | `https://pay.example.com` | 支付 API、渠道异步通知 |
-| `cashierSiteUrl` | `https://cashier.example.com` | 独立收银台入口和 OAuth 回调 |
+| 配置键           | 值示例                         | 用途                        |
+| ---------------- | ------------------------------ | --------------------------- |
+| `mgrSiteUrl`     | `https://console.example.com`  | 运营端站点                  |
+| `mchSiteUrl`     | `https://merchant.example.com` | 商户端站点                  |
+| `paySiteUrl`     | `https://pay.example.com`      | 支付 API、渠道异步通知      |
+| `cashierSiteUrl` | `https://cashier.example.com`  | 独立收银台入口和 OAuth 回调 |
 
 不能填 `localhost`、内网 IP 或测试隧道地址。支付网关端点和 OSS 收银台端点是两项配置，不能用一个替代另一个。
 
@@ -651,14 +672,14 @@ docker compose --env-file production.env -f edge.compose.yml exec edge nginx -s 
 
 ### 11.4 备份和监控
 
-| 内容 | 要求 |
-| --- | --- |
-| MySQL | 云端开启备份／恢复策略；自建用数据库备份工具做一致性备份，不能把运行中的数据目录随便复制作为唯一备份 |
-| uploads | 公共文件和私有材料均需备份，私有材料备份同样限制权限 |
-| 密钥、证书、配置 | 与数据库分开安全保存；验证能恢复解密，不只确认文件存在 |
-| Redis | 持久化和恢复按产品配置核验；丢失会影响登录、OAuth state 和缓存 |
-| RocketMQ | 核验持久化、积压和消费失败情况，单 Broker 不提供完整容灾 |
-| 制品 | 保存旧镜像、配置版本、A 静态产物及 OSS 旧资源 |
+| 内容             | 要求                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| MySQL            | 云端开启备份／恢复策略；自建用数据库备份工具做一致性备份，不能把运行中的数据目录随便复制作为唯一备份 |
+| uploads          | 公共文件和私有材料均需备份，私有材料备份同样限制权限                                                 |
+| 密钥、证书、配置 | 与数据库分开安全保存；验证能恢复解密，不只确认文件存在                                               |
+| Redis            | 持久化和恢复按产品配置核验；丢失会影响登录、OAuth state 和缓存                                       |
+| RocketMQ         | 核验持久化、积压和消费失败情况，单 Broker 不提供完整容灾                                             |
+| 制品             | 保存旧镜像、配置版本、A 静态产物及 OSS 旧资源                                                        |
 
 备份至少有异机副本并定期恢复演练。监控磁盘、内存、数据库连接等待／慢 SQL、MQ 积压、支付／退款失败率和通知重试。所有 Java 实例的连接池总量不能超过数据库容量。
 
@@ -668,15 +689,15 @@ docker compose --env-file production.env -f edge.compose.yml exec edge nginx -s 
 
 以下是当前代码状态，不是要求更换你的服务器分工。**未完成之前，不启动 A+B 双活支付网关。**
 
-| 项目 | 当前限制 | 放开扩容前要验证 |
-| --- | --- | --- |
-| 定时任务 | payment 启动多个实例会同时执行多个 `@Scheduled`，未统一治理全部传统任务 | 所有任务具有领取锁／租约／恢复和幂等，或真实实现任务角色开关；当前没有可直接使用的“关闭全部业务任务”配置 |
-| 渠道资金请求 | 数据库终态 CAS 不能保证渠道只收到一次请求 | 唯一业务流水、请求前任务所有权；超时先查询，不能换流水重扣／重复退款 |
-| 订单 ID | `SeqKit` 使用 MyBatis-Plus `IdWorker`，跨容器节点分配尚未验证 | 明确节点标识、并发唯一性和时钟策略；不能填写不存在的 WORKER_ID 就视为生效 |
-| MQ | 配置广播和任务消费语义不同 | 同角色应用名不变、客户端身份唯一，每台收到配置广播、业务任务按预期消费 |
-| OAuth | state 位于 Redis | 全部 payment 使用同一 DB3 与配置，验证 A 发起、B 回调及一次性消费 |
-| 文件／证书 | 当前 local uploads，部分私有证书依赖本地文件 | 使用经验证的共享文件系统，或完成对象存储适配；不能每台使用互不相通的本地 uploads |
-| 配置／密钥 | 多实例必须兼容 | 同次发布的代码、数据库、加密密钥与版本；配置更新可一致生效 |
+| 项目         | 当前限制                                                                | 放开扩容前要验证                                                                                         |
+| ------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 定时任务     | payment 启动多个实例会同时执行多个 `@Scheduled`，未统一治理全部传统任务 | 所有任务具有领取锁／租约／恢复和幂等，或真实实现任务角色开关；当前没有可直接使用的“关闭全部业务任务”配置 |
+| 渠道资金请求 | 数据库终态 CAS 不能保证渠道只收到一次请求                               | 唯一业务流水、请求前任务所有权；超时先查询，不能换流水重扣／重复退款                                     |
+| 订单 ID      | `SeqKit` 使用 MyBatis-Plus `IdWorker`，跨容器节点分配尚未验证           | 明确节点标识、并发唯一性和时钟策略；不能填写不存在的 WORKER_ID 就视为生效                                |
+| MQ           | 配置广播和任务消费语义不同                                              | 同角色应用名不变、客户端身份唯一，每台收到配置广播、业务任务按预期消费                                   |
+| OAuth        | state 位于 Redis                                                        | 全部 payment 使用同一 DB3 与配置，验证 A 发起、B 回调及一次性消费                                        |
+| 文件／证书   | 当前 local uploads，部分私有证书依赖本地文件                            | 使用经验证的共享文件系统，或完成对象存储适配；不能每台使用互不相通的本地 uploads                         |
+| 配置／密钥   | 多实例必须兼容                                                          | 同次发布的代码、数据库、加密密钥与版本；配置更新可一致生效                                               |
 
 OSS 托管收银台仅解决静态页面发布，不代表后端上传文件已经共享。当前 OSS SDK 有 provided 依赖，仅更改 `service-type` 不足以实现生产对象存储适配。manager／merchant 的 WebSocket 状态在进程内，继续只放 A。
 
@@ -702,14 +723,15 @@ scp jeepay/docker/production/payment.compose.yml root@B_PUBLIC_IP:/srv/jeepay/
 PAYMENT_IMAGE=registry.example.com/jeepay/payment:release-20261211-01
 DEPLOY_ROOT=/srv/jeepay
 UPLOAD_ROOT=/srv/jeepay/uploads
-DB_URL=jdbc:mysql://10.20.0.11:3306/jeepaydb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+DB_URL=jdbc:mysql://10.20.0.11:3306/jeepaydb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&sslMode=REQUIRED
 DB_USER=jeepay
 DB_PASSWORD=填写应用密码
 REDIS_HOST=10.20.0.11
 REDIS_PORT=6379
 REDIS_PASSWORD=填写Redis密码
 MQ_NAMESERVER=10.20.0.11:9876
-JAVA_TOOL_OPTIONS=-Xms512m -Xmx1024m
+PAYMENT_JAVA_TOOL_OPTIONS=-Xms64m -Xmx320m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError
+PAYMENT_MEM_LIMIT=768m
 ```
 
 地址按 A／云服务真实端点填写，TLS 要求与 A 一致；不要照搬示例密码。B 不分发 manager／merchant 镜像、JWT 或数据库 root 密码，也不启动中间件和 Nginx。
@@ -744,41 +766,41 @@ upstream payment_api {
 
 ## 13. 常见报错查哪里
 
-| 现象 | 优先检查 |
-| --- | --- |
-| `required variable ... missing` | `--env-file production.env` 是否正确，配置是否留空，是否仍是 REPLACE |
-| `pull access denied` | 登录了正确镜像仓库吗，A 使用拉取账号吗，镜像名／标签是否与推送一致 |
-| `no matching manifest`／`exec format error` | 构建架构与 ECS 架构是否一致，是否把 Mac ARM 镜像部署到 x86 |
-| 挂载报“not a directory” | YAML／证书是否上传到正确位置，是否因文件原本不存在被 Docker 创建成目录 |
-| `port is already allocated`／监听失败 | A 是否已有 Nginx／Java／数据库占用端口；先 `ss -lntp` 确认，不盲目杀进程 |
-| MySQL `Access denied` | 应用账号、密码、来源授权、白名单和 TLS；修改 env 不会改变已经初始化的数据库账号密码 |
-| 表不存在／数据库服务异常 | 是否在正确空库执行了本次 init.sql，不能通过重跑初始化覆盖线上库 |
-| Redis `NOAUTH`／`WRONGPASS` | env 与 redis.conf 是否一致，云端是否还要求 ACL 用户名／TLS |
-| Redis `SELECT` 失败 | 所选实例模式是否支持 DB1～3，不要直接切成 Cluster DB0 |
-| MQ 启动失败 | 挂载目录权限、镜像版本和 broker.conf 路径，Broker 广播地址是否为 A 内网 IP |
-| MQ 9876 可达但消息失败 | Broker 10911／10909 访问和广播地址，不只是 NameServer |
-| Nginx `cannot load certificate` | fullchain／私钥路径、权限、格式、配对和实际域名 |
-| 502 | Java 是否启动、有无外部依赖错误、Nginx 上游端口是否正确 |
-| 前端页面白屏 | dist 是否直接放根目录、资源请求是否 404、构建 base 与缓存是否正确 |
-| 收银台 API 请求 OSS | 构建时漏填 `VITE_API_BASE_URL`；重构建后重新上传 |
-| 收银台跨域失败 | 支付入口 Origin 白名单、OPTIONS 和实际响应头；不是只改 OSS CORS |
-| 微信 10003／redirect_uri 错误 | 当前 AppID 的网页授权域名是否覆盖回调域名；JS 安全域名不等于网页授权域名 |
-| 汇付“当前页面 URL 未注册” | 实际支付页面的授权目录，区分自有 OSS 页面和汇付托管页面 |
-| HTTP 200 但支付失败 | 响应业务码、已验签渠道结果和订单状态，HTTP 状态不代表交易成功 |
+| 现象                                        | 优先检查                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `required variable ... missing`             | `--env-file production.env` 是否正确，配置是否留空，是否仍是 REPLACE                |
+| `pull access denied`                        | 登录了正确镜像仓库吗，A 使用拉取账号吗，镜像名／标签是否与推送一致                  |
+| `no matching manifest`／`exec format error` | 构建架构与 ECS 架构是否一致，是否把 Mac ARM 镜像部署到 x86                          |
+| 挂载报“not a directory”                     | YAML／证书是否上传到正确位置，是否因文件原本不存在被 Docker 创建成目录              |
+| `port is already allocated`／监听失败       | A 是否已有 Nginx／Java／数据库占用端口；先 `ss -lntp` 确认，不盲目杀进程            |
+| MySQL `Access denied`                       | 应用账号、密码、来源授权、白名单和 TLS；修改 env 不会改变已经初始化的数据库账号密码 |
+| 表不存在／数据库服务异常                    | 是否在正确空库执行了本次 init.sql，不能通过重跑初始化覆盖线上库                     |
+| Redis `NOAUTH`／`WRONGPASS`                 | env 与 redis.conf 是否一致，云端是否还要求 ACL 用户名／TLS                          |
+| Redis `SELECT` 失败                         | 所选实例模式是否支持 DB1～3，不要直接切成 Cluster DB0                               |
+| MQ 启动失败                                 | 挂载目录权限、镜像版本和 broker.conf 路径，Broker 广播地址是否为 A 内网 IP          |
+| MQ 9876 可达但消息失败                      | Broker 10911／10909 访问和广播地址，不只是 NameServer                               |
+| Nginx `cannot load certificate`             | fullchain／私钥路径、权限、格式、配对和实际域名                                     |
+| 502                                         | Java 是否启动、有无外部依赖错误、Nginx 上游端口是否正确                             |
+| 前端页面白屏                                | dist 是否直接放根目录、资源请求是否 404、构建 base 与缓存是否正确                   |
+| 收银台 API 请求 OSS                         | 构建时漏填 `VITE_API_BASE_URL`；重构建后重新上传                                    |
+| 收银台跨域失败                              | 支付入口 Origin 白名单、OPTIONS 和实际响应头；不是只改 OSS CORS                     |
+| 微信 10003／redirect_uri 错误               | 当前 AppID 的网页授权域名是否覆盖回调域名；JS 安全域名不等于网页授权域名            |
+| 汇付“当前页面 URL 未注册”                   | 实际支付页面的授权目录，区分自有 OSS 页面和汇付托管页面                             |
+| HTTP 200 但支付失败                         | 响应业务码、已验签渠道结果和订单状态，HTTP 状态不代表交易成功                       |
 
 ## 14. 文件索引与当前范围
 
-| 文件 | 用途 |
-| --- | --- |
-| [`apps.compose.yml`](../../docker/production/apps.compose.yml) | A 的三个 Java 服务 |
-| [`payment.compose.yml`](../../docker/production/payment.compose.yml) | B／C 的独立支付服务 |
-| [`infra.compose.yml`](../../docker/production/infra.compose.yml) | A 可选 mysql／redis／mq profiles |
-| [`edge.compose.yml`](../../docker/production/edge.compose.yml) | A Nginx 入口 |
-| [`production.env.example`](../../docker/production/production.env.example) | 参数示例，不含生产凭据 |
-| [`nginx.conf.example`](../../docker/production/nginx.conf.example) | 三站点、支付代理、收银台 CORS |
-| [`broker.conf.example`](../../docker/production/broker.conf.example) | A 的 RocketMQ Broker 配置 |
-| [`redis.conf.example`](../../docker/production/redis.conf.example) | 自建 Redis 持久化和密码配置 |
-| [`validate.py`](../../docker/production/validate.py) | 离线解析部署模板，不启动容器 |
-| [`init.sql`](../sql/init.sql) | 当前全新系统一次性初始化 |
+| 文件                                                                       | 用途                             |
+| -------------------------------------------------------------------------- | -------------------------------- |
+| [`apps.compose.yml`](../../docker/production/apps.compose.yml)             | A 的三个 Java 服务               |
+| [`payment.compose.yml`](../../docker/production/payment.compose.yml)       | B／C 的独立支付服务              |
+| [`infra.compose.yml`](../../docker/production/infra.compose.yml)           | A 可选 mysql／redis／mq profiles |
+| [`edge.compose.yml`](../../docker/production/edge.compose.yml)             | A Nginx 入口                     |
+| [`production.env.example`](../../docker/production/production.env.example) | 参数示例，不含生产凭据           |
+| [`nginx.conf.example`](../../docker/production/nginx.conf.example)         | 三站点、支付代理、收银台 CORS    |
+| [`broker.conf.example`](../../docker/production/broker.conf.example)       | A 的 RocketMQ Broker 配置        |
+| [`redis.conf.example`](../../docker/production/redis.conf.example)         | 自建 Redis 持久化和密码配置      |
+| [`validate.py`](../../docker/production/validate.py)                       | 离线解析部署模板，不启动容器     |
+| [`init.sql`](../sql/init.sql)                                              | 当前全新系统一次性初始化         |
 
 本次文档及模板没有实施真实云端部署。Compose 已做离线角色与配置校验；生产镜像、真实证书、数据库／缓存产品兼容、OSS 发布、跨机业务和压测需要按本文现场验收。订单月度分表尚未实现，当前仍使用单表；本文不会自动增加分表能力。

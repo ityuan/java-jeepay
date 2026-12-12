@@ -38,6 +38,7 @@
 
     <isys.version>3.2.0</isys.version> <!-- 指定当前[项目]版本号 -->
     <projectRootDir>${basedir}</projectRootDir>
+    <jeepay.dev.config.exclude>__NO_EXCLUSION__</jeepay.dev.config.exclude>
     <java.version>17</java.version> <!-- 指定java版本号 -->
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding> <!-- 项目构建输出编码 -->
 
@@ -259,5 +260,13 @@
         </pluginManagement>
     </build>
 
+    <profiles>
+        <profile>
+            <id>production</id>
+            <properties>
+                <jeepay.dev.config.exclude>**/*</jeepay.dev.config.exclude>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

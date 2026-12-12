@@ -59,3 +59,7 @@ unpackage/
 .env
 # Local backend launcher state and logs
 .dev/
+
+# 真实生产凭据和Redis认证配置；示例文件保留
+/docker/production/production.env
+/docker/production/redis.conf
